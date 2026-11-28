@@ -77,6 +77,7 @@ public class MainMenu : MonoBehaviour
     void Start()
     {
         levelToPlay = -1;
+        if (coinsText != null) MenuStyler.Apply(coinsText.canvas != null ? coinsText.canvas.transform : coinsText.transform.parent);
         BuildLanguageSelector();
         RefreshShopUI();
         RefreshLevelText();
