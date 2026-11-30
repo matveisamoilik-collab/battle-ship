@@ -19,7 +19,9 @@ ShipButtlr is a Unity 6 (6000.3.7f1) 3D naval action game — a 1v1 torpedo batt
 | `"WhiteShipOwned"` | int | 0 | 1 = white ship unlocked via `godship` |
 | `"PiratShipOwned"` | int | 0 | 1 = pirate ship purchased |
 | `"SharkShipOwned"` | int | 0 | 1 = shark ship won from the loot box (0.5 % drop — the only way to get it) |
-| `"SelectedShip"` | string | `"blue"` | Active ship: `"blue"`, `"yellow"`, `"yellowred"`, `"pirat"`, `"white"`, or `"shark"` |
+| `"KrakenWins"` | int | 0 | Level 7 wins counted toward the Kraken ship (0–3) |
+| `"KrakenShipOwned"` | int | 0 | 1 = Kraken ship unlocked (3 Level 7 wins — the only way to get it) |
+| `"SelectedShip"` | string | `"blue"` | Active ship: `"blue"`, `"yellow"`, `"yellowred"`, `"pirat"`, `"white"`, `"shark"`, or `"kraken"` |
 | `"Promo_pizza1"` … `"Promo_pizza8"`, `"Promo_godship"`, `"Promo_shchuka"` | int | 0 | 1 = promo code already redeemed (`щука` uses the ASCII key `Promo_shchuka`) |
 | `"FreeBoxes"` | int | 0 | Free loot boxes left (granted by `10box`; spent before coins) |
 | `"Promo_10box"` | int | 0 | 1 = `10box` already redeemed |
@@ -61,10 +63,11 @@ Start-Process $unity -Wait -ArgumentList "-batchmode -quit -projectPath `"$proj`
 ```
 
 Notes:
+- `Start-Process -Wait` also waits for child processes (licensing client, Unity Hub) and can hang after Unity has exited. If it does, use `$p = Start-Process … -PassThru; $null = $p.Handle; $p.WaitForExit(600000)` instead.
 - Exit code: 0 = success, 2 = tests failed, 3 = run/compile error. Always read the log file and the test-results XML. The exit code alone is not enough.
 - `-executeMethod` needs a **static** method on a class in an `Editor` folder. `GameSetup.BuildAll` is `public static`. Omit `-nographics` for Build All because it creates materials, and rendering may be needed.
 - PlayMode tests in batch mode run real scenes. Gameplay that needs input can be tested by calling public methods directly (e.g. `TakeDamage()`, `GameManager.BotDefeated()`), not by simulating keys.
-- **Level 7 smoke test** (editor-side, no asmdef needed): `Start-Process $unity -Wait -ArgumentList "-batchmode -projectPath `"$proj`" -executeMethod KrakenSmokeTest.Run -logFile `"$proj\Logs\batch_smoke.log`""` (no `-quit`, no `-nographics`). Enters Play mode on Level 7, plays the natural flow, then drives every phase to victory via the debug API; writes `Logs/kraken_smoke.log` + `Screenshots/level7_play_*.png` + `level7_ink_overlay.png`; exit 0 = pass. Temporarily sets `"CurrentLevel"` to 7 and restores it. The first render of a new shader variant in batch play mode can show the editor's async-compile placeholder (e.g. a white kraken) — not a game bug.
+- **Level 7 smoke test** (editor-side, no asmdef needed): `Start-Process $unity -Wait -ArgumentList "-batchmode -projectPath `"$proj`" -executeMethod KrakenSmokeTest.Run -logFile `"$proj\Logs\batch_smoke.log`""` (no `-quit`, no `-nographics`). Enters Play mode on Level 7, plays the natural flow, then drives every phase to victory via the debug API; writes `Logs/kraken_smoke.log` + `Screenshots/level7_play_*.png` + `level7_ink_overlay.png`; exit 0 = pass. Temporarily sets `"CurrentLevel"` to 7 and restores it (also `"KrakenWins"` / `"KrakenShipOwned"`, so the test never counts toward the unlock; the +20 coins are kept). The first render of a new shader variant in batch play mode can show the editor's async-compile placeholder (e.g. a white kraken) — not a game bug.
 - **Level screenshots** (edit mode): `-executeMethod ClaudeBridge.CaptureLevel7` (or `CaptureLevel6`) renders preview shots into `Screenshots/`.
 - **No unit tests exist yet.** To add them, create `Assets/Tests/EditMode/` and/or `Assets/Tests/PlayMode/`, each with an `.asmdef` that references `UnityEngine.TestRunner`, `UnityEditor.TestRunner` (EditMode only) and `nunit.framework.dll`. Game scripts live in the default `Assembly-CSharp`, which an asmdef **cannot reference**, so the scripts would first need their own asmdef (e.g. `Assets/Scripts/ShipButtlr.asmdef` referencing `Unity.InputSystem` and `UnityEngine.UI`, with the `Editor` folder getting a separate editor-only asmdef).
 - PlayerPrefs written by tests are the editor's real PlayerPrefs (Windows registry). Tests should save and restore keys such as `"Coins"` and `"CurrentLevel"`, or call `PlayerPrefs.DeleteAll()` only when that's acceptable.
@@ -81,6 +84,7 @@ Notes:
 
 - **Move**: WASD or arrow keys (forward/back/turn) **or virtual joystick** (left side of screen on Android)
 - **Fire**: Space or left mouse button **or tap right side of screen** — 2 s cooldown between shots
+- **Ink shot (Kraken ship only):** E **or the round INK button** (bottom-right) — 12 s cooldown
 
 ## Architecture
 
@@ -115,7 +119,7 @@ The Shop is a modal overlay panel on the MainMenu canvas, built entirely in `Bui
 
 - **`pizza1` special case**: also sets `"YellowRedShipOwned" = 1` and shows "+5 COINS + SHIP!" feedback.
 - **`godship` special case**: also sets `"WhiteShipOwned" = 1` and shows "+5 COINS + SHIP!" feedback.
-- **`resett` special code**: not in `s_validPromoCodes`; handled first in `OnRedeemPromoCode()`. Iterates `s_validPromoCodes`, subtracts each code's `RewardFor(code)` coins and clears the PlayerPrefs flag for each redeemed code; if `pizza1` was reset, also clears `"YellowRedShipOwned"`; if `godship` was reset, also clears `"WhiteShipOwned"`; clears `"SharkShipOwned"` if owned (no coin deduction); also resets `"PiratShipOwned"` and deducts 200 coins if owned. Reverts `"SelectedShip"` to `"blue"` if any reset ship was selected. Shows cyan feedback. Can be used any number of times (not stored in PlayerPrefs).
+- **`resett` special code**: not in `s_validPromoCodes`; handled first in `OnRedeemPromoCode()`. Iterates `s_validPromoCodes`, subtracts each code's `RewardFor(code)` coins and clears the PlayerPrefs flag for each redeemed code; if `pizza1` was reset, also clears `"YellowRedShipOwned"`; if `godship` was reset, also clears `"WhiteShipOwned"`; clears `"SharkShipOwned"` if owned (no coin deduction); clears the Kraken ship and its win progress (`KrakenUnlock.Reset()`, no coin deduction); also resets `"PiratShipOwned"` and deducts 200 coins if owned. Reverts `"SelectedShip"` to `"blue"` if any reset ship was selected. Shows cyan feedback. Can be used any number of times (not stored in PlayerPrefs).
 - **`10box` special code**: not in `s_validPromoCodes` (gives no coins); handled in `OnRedeemPromoCode()` before the valid-code check. One-time (`"Promo_10box"`): grants 10 free loot boxes via `LootBox.AddFreeBoxes(10)`. `resett` clears its flag and sets `"FreeBoxes"` to 0.
 - **`resetl` special code**: not in `s_validPromoCodes`; handled in `OnRedeemPromoCode()` before the valid-code check. Sets `"CurrentLevel"` to 1 and immediately updates `MainMenu.levelText` to "LEVEL: 1" so the top-right HUD reflects the reset without a scene reload. Shows cyan feedback. Can be used any number of times (not stored in PlayerPrefs).
 - **Future-proofing**: add new codes to `s_validPromoCodes` and `resett` covers them automatically. If a new code unlocks a ship, add the ship-revocation logic to the `pizza1WasReset`-style check in the `resett` block.
@@ -130,23 +134,31 @@ The Shop is a modal overlay panel on the MainMenu canvas, built entirely in `Bui
 
 **Ship card pattern in Bought tab:**
 - Standard (purchasable) ships — blue, yellow: ColorSwatch `(0.05,0.45)–(0.95,0.92)`, ShipNameText `(0,0.30)–(1,0.43)`, bottom strip `(0.04–0.26)`: SELECT (left, 0.05–0.52) + SELL (right, 0.55–0.95, red tint), replaced by "✓ SELECTED" label when selected.
-- Non-sellable ships — yellow-red, white (promo), shark (loot box only): same swatch/name layout but **no SELL button**; SELECT spans full width `(0.05–0.95)`. Yellow-red swatch uses two nested `Image` children (bottom half yellow, top half red). White swatch is a single solid `Color.white` image on a dark gray `(0.15, 0.15, 0.15)` card background. Shark swatch is a metal-gray `Image` with a child `RawImage` + `SharkSwatch` component that shows the runtime-drawn shark picture (`AspectRatioFitter` set from the texture's aspect, 3.0).
+- Non-sellable ships — yellow-red, white (promo), shark (loot box only), kraken (Level 7 reward): same swatch/name layout but **no SELL button**; SELECT spans full width `(0.05–0.95)`. Yellow-red swatch uses two nested `Image` children (bottom half yellow, top half red). White swatch is a single solid `Color.white` image on a dark gray `(0.15, 0.15, 0.15)` card background. Shark swatch is a metal-gray `Image` with a child `RawImage` + `SharkSwatch` component that shows the runtime-drawn shark picture (`AspectRatioFitter` set from the texture's aspect, 3.0). Kraken swatch works the same way with `KrakenSwatch` (`KrakenShipVisual.CardTexture`).
 
 **BoughtContent card grid positions** (anchor coords within BoughtContent):
 | Card | anchorMin | anchorMax |
 |---|---|---|
-| Blue | (0.02, 0.70) | (0.38, 0.98) |
-| Yellow | (0.42, 0.70) | (0.78, 0.98) |
-| YellowRed | (0.02, 0.38) | (0.38, 0.66) |
-| Pirat | (0.42, 0.38) | (0.78, 0.66) |
-| White | (0.02, 0.06) | (0.38, 0.34) |
-| Shark | (0.42, 0.06) | (0.78, 0.34) |
+| Blue | (0.02, 0.70) | (0.32, 0.98) |
+| Yellow | (0.35, 0.70) | (0.65, 0.98) |
+| Kraken | (0.68, 0.70) | (0.98, 0.98) |
+| YellowRed | (0.02, 0.38) | (0.32, 0.66) |
+| Pirat | (0.35, 0.38) | (0.65, 0.66) |
+| White | (0.02, 0.06) | (0.32, 0.34) |
+| Shark | (0.35, 0.06) | (0.65, 0.34) |
 
 **Adding a new purchasable ship:** add its card to ToBuyContent and BoughtContent in `BuildShopPanel()`, add corresponding `public GameObject`/`public Button` fields to `MainMenu`, add `PlayerPrefs` key for ownership, add a new `"SelectedShip"` string value, and extend `RefreshShopUI()` and `ApplySelectedShip()` (in `PlayerShip.cs`) to handle the new variant.
 
 **Adding a new promo-only ship:** add its card to BoughtContent only (not ToBuyContent), add `public GameObject`/`public Button` fields to `MainMenu`, add `PlayerPrefs` ownership key, handle in `RefreshShopUI()` and `ApplySelectedShip()`, add the unlock to the relevant promo code's special-case block in `OnRedeemPromoCode()`, and add ship-revocation to the `resett` block (model after the `pizza1WasReset` pattern).
 
 **Runtime ship appearance** is applied in `PlayerShip.ApplySelectedShip()` — called from `Start()` after the default HP/health-bar setup. It reads `"SelectedShip"` from PlayerPrefs, looks up the matching `ShipStats` from `ShipData`, and sets `moveSpeed`, `maxHP`, `currentHP`, `fireInterval`, and `torpedoDamage` from it, then sets hull/cabin colors and refreshes the health bar. The yellow-red ship uses split colors: yellow hull + red cabin. The **shark ship** (`"shark"`) hides the box hull/cabin renderers (Hull BoxCollider stays for torpedo hits) and calls `ModernShipVisual.Build()`, which generates a modern grey-metal warship entirely in code: custom pointed-bow V-hull mesh, deck, bow gun, VLS + missile canisters, superstructure/bridge, mast with spinning radar (`RadarSpin.cs`), funnel, hangar + CIWS dome, helipad with a **3D shark statue** (`BuildHelipadShark()`: 2.6-unit lofted body with smooth normals and a runtime skin texture — blue back, cyan flanks, white belly, orange stripe, red mouth with teeth, gill slits — plus wedge fins with orange tips, yellow/black sphere eyes, on a stand pole; head to starboard). A procedurally drawn, colourful shark picture (royal-blue → cyan body, white belly with orange stripe, orange fin tips, yellow eye, red mouth, jumping out of cyan waves) (`ModernShipVisual.SharkTexture`, 384×128, shark fills ~85 % of the height, background = hull metal colour so it blends in) is applied as a decal on both hull sides (≈ 5.8 × 1.9 units — the whole straight mid-hull from waterline to deck edge), facing the bow. No model/texture assets — materials are cloned from the hull's material at runtime. All ship stats are centrally defined in `Assets/Scripts/ShipData.cs`.
+
+### Kraken Ship (Level 7 reward)
+
+- **Unlock** (`KrakenUnlock.cs`): every Level 7 win calls `KrakenUnlock.RegisterWin()` from `GameManager.TriggerVictory()`; the **3rd** win (`WinsNeeded`) sets `"KrakenShipOwned"`. Free, can't be sold, not auto-selected. `GameManager.rewardText` (`RewardText` on the End Panel) shows "KRAKEN SHIP: 1/3 WINS" … "NEW SHIP: KRAKEN!", and nothing once owned. Wins from before this feature were never saved, so they don't count.
+- **Visual** (`KrakenShipVisual.cs`, built by `PlayerShip.ApplyKrakenShip()`): generated in code, no assets — dark hull with gold rails, glowing portholes, red carpet, twin gun, bow trident, and a stern throne with a small crowned Kraken King. Static parts are merged into one mesh per material, using the `internal` helpers of `ModernShipVisual` (`Mat`, `Part`, `Ring`, `MeshObject`, `MeshBuilder`). Hull and throne stay below y ≈ 5.9 so the chase camera sees over them. `KrakenTentacles.cs` animates eight tentacles as one mesh (vertices recomputed in `LateUpdate`, no garbage). The box Hull collider stays for torpedo hits.
+- **Ink shot** (`InkShot.cs`, `PlayerShip.TryFireInk()`): a torpedo dressed as an ink blob (`Torpedo.jamSeconds > 0`), so every `ITorpedoTarget` reacts to it. 1 damage, 12 s cooldown. An enemy ship it hits can't fire for 3 s (`BotShip.JamGuns()`, ink stains on the hull while `IsJammed`; a new hit restarts the timer); bosses and pillars only take the damage. Collisions between the latest ink shot and the latest player torpedo are ignored (they share a spawn point).
+- **INK button** (`InkButton.cs`): built at runtime only for this ship, bottom-right (190×190 at (−150, 150)), with a cooldown pie and seconds. Inserted just below `EndPanel` in the sibling order and hidden on game over. It uses UI pointer events; `FireZone` skips touches that **start** on it (and `PlayerShip` ignores mouse clicks over it), so tapping it doesn't fire a torpedo.
 
 ### Mobile Controls (Android)
 
@@ -170,7 +182,7 @@ Both keyboard and touch inputs are active simultaneously — works in Editor (ke
 3. Apply movement
 
 **HUD canvas sibling order** (matters for raycast priority — last = topmost):
-`PoopSplat` (L6 seagull droppings, not a raycast target) → `InkSplat` (L7 kraken ink, not a raycast target) → `PlayerHP` → `BotHP` → `BossHP` (L7 boss bar, raycasts off, hidden unless L7) → `EndPanel` → `CoinText` → `LevelText` → `JoystickBackground` → `FireZone`
+`PoopSplat` (L6 seagull droppings, not a raycast target) → `InkSplat` (L7 kraken ink, not a raycast target) → `PlayerHP` → `BotHP` → `BossHP` (L7 boss bar, raycasts off, hidden unless L7) → `InkButton` (runtime, Kraken ship only) → `EndPanel` → `CoinText` → `LevelText` → `JoystickBackground` → `FireZone`
 
 ### Core Script Relationships
 
@@ -232,22 +244,27 @@ Bot fires every 1.6–2.4 s (randomised), with a 2 s initial delay. Torpedoes ar
 | Ship HP — pirate | 7 |
 | Ship HP — white (godship) | 1000 |
 | Ship HP — shark | 6 |
+| Ship HP — kraken | 15 |
 | Ship HP — black (bot L4) | 2 |
 | Ship HP — purple (bot L5 split) | 1 |
 | Ship HP — gunboat (bot L6) | 3 |
 | Torpedo damage — blue / yellow / yellow-red / black | 1 |
 | Torpedo damage — pirate / shark | 1.2 |
+| Torpedo damage — kraken | 2 |
+| Kraken ink shot | 1 damage, enemy ship can't fire for 3 s, 12 s cooldown |
 | Torpedo speed | 50 units/s |
 | Torpedo lifetime | 5 s |
 | Player fire cooldown — blue / yellow / yellow-red | 2 s |
 | Player fire cooldown — pirate | 1.5 s |
 | Player fire cooldown — shark | 1.6 s |
+| Player fire cooldown — kraken | 1.2 s |
 | Bot fire interval | ±20% of ship base delay |
 | Player move speed — blue ship | 20 units/s |
 | Player move speed — yellow ship | 40 units/s (2× blue) |
 | Player move speed — yellow-red ship | 24 units/s (1.2× blue) |
 | Player move speed — pirate ship | 20 units/s (same as blue) |
 | Player move speed — shark ship | 32 units/s |
+| Player move speed — kraken ship | 35 units/s |
 | Bot move speed — L1/L2 (red) | 20 units/s |
 | Bot move speed — L3 (pirate) | 20 units/s |
 | Bot move speed — L4 (black) | 15 units/s |
@@ -381,7 +398,7 @@ Islands are created in `GameSetup.CreateIsland(Vector3 pos, float radius, int tr
 - `SoundManager.Play(name, volume, pitchJitter, pitch)` — 2D one-shot from a 12-source pool. `SoundManager.PlayAt(name, worldPos, ...)` — same, volume falls off with distance from `Camera.main` (floor 0.3 at 160 units). Sources ignore `Time.timeScale`, so end-panel jingles play while paused.
 - Looping `ocean_loop` ambience (volume 0.25) plays in every scene.
 - Every `Button` in each loaded scene (including inactive panels) gets a `click` sound automatically via `sceneLoaded`.
-- Hooks: torpedo fire (player/bot) → `torpedo_fire`; torpedo hits ship → `hit_ship`, hits island/wall → `hit_island`; ship sunk → `big_explosion` + `ship_sink`; new island contact → `island_crash`; victory/defeat → `victory` / `defeat`; `CoinManager.AddCoins` → `coins`; volcano launch → `big_explosion` (pitch 0.7), stone impact → `splash`; lightning → `thunder`; anchor throw / hook / reel → `anchor_throw` / `anchor_hook` / `anchor_reel`; L6 cannon shot → `big_explosion` (pitch 1.4, vol 0.45), cannonball miss → `splash`, hit → `hit_ship`, bomb impact → `big_explosion` (pitch 1.1); pillar hit → `hit_island`, pillar collapse → `big_explosion` (pitch 0.8); island sinking → `big_explosion` (pitch 0.5) + `ship_sink` (pitch 0.6); L6 seagull → `seagull_cry`, dropping hits the lens → `poop_splat`; L7 tentacle slam → `big_explosion` (pitch 0.6) + `splash`, whirlpool → repeating `splash` (pitch 0.55), kraken emerges → `big_explosion` (0.55) + `splash`, ink spit → `splash` (1.6), ink on the lens → `poop_splat` (0.7), boss hit → `hit_ship`, shield block → `hit_island` (1.7), shield pops → `big_explosion` (1.6), rock throw → `anchor_throw`, rock miss → `hit_island` (0.7), sinking → `big_explosion` + `ship_sink`, dolphin claps → `click` (0.75). No new audio files.
+- Hooks: torpedo fire (player/bot) → `torpedo_fire`; torpedo hits ship → `hit_ship`, hits island/wall → `hit_island`; ship sunk → `big_explosion` + `ship_sink`; new island contact → `island_crash`; victory/defeat → `victory` / `defeat`; `CoinManager.AddCoins` → `coins`; volcano launch → `big_explosion` (pitch 0.7), stone impact → `splash`; lightning → `thunder`; anchor throw / hook / reel → `anchor_throw` / `anchor_hook` / `anchor_reel`; L6 cannon shot → `big_explosion` (pitch 1.4, vol 0.45), cannonball miss → `splash`, hit → `hit_ship`, bomb impact → `big_explosion` (pitch 1.1); pillar hit → `hit_island`, pillar collapse → `big_explosion` (pitch 0.8); island sinking → `big_explosion` (pitch 0.5) + `ship_sink` (pitch 0.6); L6 seagull → `seagull_cry`, dropping hits the lens → `poop_splat`; L7 tentacle slam → `big_explosion` (pitch 0.6) + `splash`, whirlpool → repeating `splash` (pitch 0.55), kraken emerges → `big_explosion` (0.55) + `splash`, ink spit → `splash` (1.6), ink on the lens → `poop_splat` (0.7), boss hit → `hit_ship`, shield block → `hit_island` (1.7), shield pops → `big_explosion` (1.6), rock throw → `anchor_throw`, rock miss → `hit_island` (0.7), sinking → `big_explosion` + `ship_sink`, dolphin claps → `click` (0.75); Kraken ship ink shot → `splash` (1.6), ink impact → `poop_splat` (0.7). No new audio files.
 - To add a sound: drop `<name>.ogg` into `Assets/Resources/Sounds/` and call `SoundManager.Play("<name>")`.
 
 ### Rendering

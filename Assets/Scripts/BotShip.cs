@@ -44,6 +44,8 @@ public class BotShip : MonoBehaviour
     private Quaternion postFireTarget;
     private IslandData[] islands;
     private bool defeated;
+    private float jammedUntil;     // Kraken ship ink: no firing before this time
+    private GameObject inkStains;  // ink on the hull while jammed (built on the first hit)
 
     void Start()
     {
@@ -199,6 +201,7 @@ public class BotShip : MonoBehaviour
     void Update()
     {
         if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
+        if (inkStains != null && inkStains.activeSelf && !IsJammed) inkStains.SetActive(false);
         if (player == null) return;
 
         ExecuteState();
@@ -213,7 +216,7 @@ public class BotShip : MonoBehaviour
                 // Turn bow onto the player and close in — but never inside MinPlayerDist.
                 RotateToward(player.position);
                 MoveForwardClamped();
-                if (Time.time >= nextFireTime && PlayerInFiringArc())
+                if (Time.time >= nextFireTime && !IsJammed && PlayerInFiringArc())
                 {
                     FireTorpedo();
                     BeginReposition();
@@ -348,6 +351,21 @@ public class BotShip : MonoBehaviour
         SoundManager.PlayAt("torpedo_fire", transform.position, 0.6f, 0.05f, 0.9f);
 
         nextFireTime = Time.time + Random.Range(currentFireDelay * 0.8f, currentFireDelay * 1.2f);
+    }
+
+    public bool IsJammed => Time.time < jammedUntil;
+
+    // Hit by the Kraken ship's ink: can't fire for `seconds` (a new hit restarts the timer, it doesn't stack)
+    public void JamGuns(float seconds)
+    {
+        if (defeated) return;
+        jammedUntil = Time.time + seconds;
+        if (inkStains == null)
+        {
+            var hull = transform.Find("Hull")?.GetComponent<MeshRenderer>();
+            inkStains = InkShot.BuildShipStains(transform, hull != null ? hull.sharedMaterial : null);
+        }
+        inkStains.SetActive(true);
     }
 
     public void TakeDamage(float amount)

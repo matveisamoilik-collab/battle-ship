@@ -24,6 +24,14 @@ public class PlayerShip : MonoBehaviour
     private float currentHP;
     private float torpedoDamage;
     private float lastFireTime;
+
+    // Kraken ship ink shot (InkShot): E key or the HUD ink button, only for that ship
+    private bool      hasInk;
+    private float     lastInkTime = -999f;
+    private InkButton inkButton;
+    private Torpedo   lastTorpedo, lastInk;   // fired from the same point, so they must not hit each other
+    public  float     InkCooldownLeft => Mathf.Max(0f, lastInkTime + InkShot.Cooldown - Time.time);
+
     private IslandData[] islands;
     private BotShip[] enemies;
     private float nextEnemyRefresh;
@@ -132,8 +140,10 @@ public class PlayerShip : MonoBehaviour
         bool pirat      = selected == "pirat";
         bool white      = selected == "white";
         bool shark      = selected == "shark";
+        bool kraken     = selected == KrakenUnlock.ShipId;
 
-        ShipStats stats = shark     ? ShipData.Shark
+        ShipStats stats = kraken    ? ShipData.Kraken
+                        : shark     ? ShipData.Shark
                         : pirat     ? ShipData.Pirate
                         : white     ? ShipData.White
                         : yellowRed ? ShipData.YellowRed
@@ -146,7 +156,11 @@ public class PlayerShip : MonoBehaviour
         fireInterval  = stats.fireDelay;
         torpedoDamage = stats.torpedoDamage;
 
-        if (shark)
+        if (kraken)
+        {
+            ApplyKrakenShip();
+        }
+        else if (shark)
         {
             ApplySharkShipVisual();
         }
@@ -176,12 +190,28 @@ public class PlayerShip : MonoBehaviour
     // renderers are hidden but the Hull BoxCollider stays active for torpedo hits.
     void ApplySharkShipVisual()
     {
+        ModernShipVisual.Build(transform, HideBoxVisual());
+    }
+
+    // Royal Kraken King ship, also generated in code (KrakenShipVisual), plus its ink shot and HUD button
+    void ApplyKrakenShip()
+    {
+        KrakenShipVisual.Build(transform, HideBoxVisual());
+        hasInk = true;
+        if (fireZone == null) return;
+        inkButton = InkButton.Build(this, fireZone.transform.parent);
+        fireZone.inkButton = inkButton;
+    }
+
+    // Hides the box hull/cabin and returns the hull's material as the template for a code-built ship
+    Material HideBoxVisual()
+    {
         var hull  = transform.Find("Hull")?.GetComponent<MeshRenderer>();
         var cabin = transform.Find("Cabin")?.GetComponent<MeshRenderer>();
         Material template = hull != null ? hull.sharedMaterial : null;
         if (hull  != null) hull.enabled  = false;
         if (cabin != null) cabin.enabled = false;
-        ModernShipVisual.Build(transform, template);
+        return template;
     }
 
     void ApplyPiratShipVisual()
@@ -360,8 +390,11 @@ public class PlayerShip : MonoBehaviour
     {
         var kb = Keyboard.current;
         var mouse = Mouse.current;
+        if (kb != null && kb.eKey.wasPressedThisFrame) TryFireInk();
+
+        bool mouseOnInk  = mouse != null && inkButton != null && inkButton.Contains(mouse.position.ReadValue());
         bool firePressed = (kb != null && kb.spaceKey.isPressed)
-                        || (mouse != null && mouse.leftButton.isPressed)
+                        || (mouse != null && mouse.leftButton.isPressed && !mouseOnInk)
                         || (fireZone != null && fireZone.IsPressed);
 
         if (firePressed && Time.time >= lastFireTime + fireInterval)
@@ -379,7 +412,35 @@ public class PlayerShip : MonoBehaviour
                                    torpedoSpawnPoint.rotation);
         Torpedo torpedo = t.GetComponent<Torpedo>();
         if (torpedo != null) { torpedo.isPlayerTorpedo = true; torpedo.damage = torpedoDamage; }
+        lastTorpedo = torpedo;
+        IgnoreEachOther(lastTorpedo, lastInk);
         SoundManager.Play("torpedo_fire", 0.8f);
+    }
+
+    // Kraken ship only. Returns false while recharging, after game over or with any other ship.
+    public bool TryFireInk()
+    {
+        if (!hasInk || InkCooldownLeft > 0f || torpedoPrefab == null || torpedoSpawnPoint == null) return false;
+        if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return false;
+
+        GameObject t = Instantiate(torpedoPrefab, torpedoSpawnPoint.position, torpedoSpawnPoint.rotation);
+        Torpedo ink = t.GetComponent<Torpedo>();
+        if (ink == null) { Destroy(t); return false; }
+        var hull = transform.Find("Hull")?.GetComponent<MeshRenderer>();
+        InkShot.Dress(ink, hull != null ? hull.sharedMaterial : null);
+        lastInkTime = Time.time;
+        lastInk     = ink;
+        IgnoreEachOther(lastTorpedo, lastInk);
+        SoundManager.Play("splash", 0.8f, 0.05f, 1.6f);
+        return true;
+    }
+
+    static void IgnoreEachOther(Torpedo a, Torpedo b)
+    {
+        if (a == null || b == null) return;
+        var ca = a.GetComponent<Collider>();
+        var cb = b.GetComponent<Collider>();
+        if (ca != null && cb != null) Physics.IgnoreCollision(ca, cb);
     }
 
     public void TakeDamage(float amount)

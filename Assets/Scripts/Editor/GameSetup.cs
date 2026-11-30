@@ -986,6 +986,7 @@ public static partial class GameSetup
 
         // Find result text and buttons inside end panel
         gm.resultText      = endPanelGO.transform.Find("ResultText")?.GetComponent<Text>();
+        gm.rewardText      = endPanelGO.transform.Find("RewardText")?.GetComponent<Text>();
         var playAgainBtnGO = endPanelGO.transform.Find("PlayAgainButton");
         var mainMenuBtnGO  = endPanelGO.transform.Find("MainMenuButton");
 
@@ -2230,6 +2231,15 @@ public static partial class GameSetup
         resultText.alignment = TextAnchor.MiddleCenter;
         resultText.fontStyle = FontStyle.Bold;
 
+        // Reward line (Kraken ship unlock progress) — GameManager shows it only when there is one
+        var rewardGO = MakeText("RewardText", panelGO.transform, "", 40, new Color(1f, 0.84f, 0.2f));
+        var rewardRT = rewardGO.GetComponent<RectTransform>();
+        rewardRT.anchorMin = new Vector2(0.1f, 0.565f);
+        rewardRT.anchorMax = new Vector2(0.9f, 0.635f);
+        rewardRT.offsetMin = rewardRT.offsetMax = Vector2.zero;
+        rewardGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
+        rewardGO.SetActive(false);
+
         // Play Again button
         var playGO = MakeButton("PlayAgainButton", panelGO.transform, "PLAY AGAIN");
         var playRT = playGO.GetComponent<RectTransform>();
@@ -2658,7 +2668,7 @@ public static partial class GameSetup
         cardImg.color = new Color(0.15f, 0.20f, 0.35f, 1f);
         var cardRT = cardGO.GetComponent<RectTransform>();
         cardRT.anchorMin = new Vector2(0.02f, 0.70f);
-        cardRT.anchorMax = new Vector2(0.38f, 0.98f);
+        cardRT.anchorMax = new Vector2(0.32f, 0.98f);
         cardRT.offsetMin = Vector2.zero;
         cardRT.offsetMax = Vector2.zero;
 
@@ -2701,8 +2711,8 @@ public static partial class GameSetup
         var yellowBoughtImg = yellowBoughtGO.AddComponent<Image>();
         yellowBoughtImg.color = new Color(0.25f, 0.22f, 0.05f, 1f);
         var yellowBoughtRT = yellowBoughtGO.GetComponent<RectTransform>();
-        yellowBoughtRT.anchorMin = new Vector2(0.42f, 0.70f);
-        yellowBoughtRT.anchorMax = new Vector2(0.78f, 0.98f);
+        yellowBoughtRT.anchorMin = new Vector2(0.35f, 0.70f);
+        yellowBoughtRT.anchorMax = new Vector2(0.65f, 0.98f);
         yellowBoughtRT.offsetMin = Vector2.zero;
         yellowBoughtRT.offsetMax = Vector2.zero;
 
@@ -2756,7 +2766,7 @@ public static partial class GameSetup
         yrBoughtImg.color = new Color(0.20f, 0.05f, 0.05f, 1f);
         var yrBoughtRT = yrBoughtGO.GetComponent<RectTransform>();
         yrBoughtRT.anchorMin = new Vector2(0.02f, 0.38f);
-        yrBoughtRT.anchorMax = new Vector2(0.38f, 0.66f);
+        yrBoughtRT.anchorMax = new Vector2(0.32f, 0.66f);
         yrBoughtRT.offsetMin = yrBoughtRT.offsetMax = Vector2.zero;
 
         var yrSwatchGO = new GameObject("ColorSwatch");
@@ -2812,7 +2822,7 @@ public static partial class GameSetup
         whiteBoughtGO.AddComponent<Image>().color = new Color(0.15f, 0.15f, 0.15f, 1f);
         var whiteBoughtRT = whiteBoughtGO.GetComponent<RectTransform>();
         whiteBoughtRT.anchorMin = new Vector2(0.02f, 0.06f);
-        whiteBoughtRT.anchorMax = new Vector2(0.38f, 0.34f);
+        whiteBoughtRT.anchorMax = new Vector2(0.32f, 0.34f);
         whiteBoughtRT.offsetMin = whiteBoughtRT.offsetMax = Vector2.zero;
 
         var whiteSwatchGO = new GameObject("ColorSwatch");
@@ -2851,8 +2861,8 @@ public static partial class GameSetup
         sharkBoughtGO.transform.SetParent(boughtContentGO.transform, false);
         sharkBoughtGO.AddComponent<Image>().color = new Color(0.12f, 0.14f, 0.17f, 1f);
         var sharkBoughtRT = sharkBoughtGO.GetComponent<RectTransform>();
-        sharkBoughtRT.anchorMin = new Vector2(0.42f, 0.06f);
-        sharkBoughtRT.anchorMax = new Vector2(0.78f, 0.34f);
+        sharkBoughtRT.anchorMin = new Vector2(0.35f, 0.06f);
+        sharkBoughtRT.anchorMax = new Vector2(0.65f, 0.34f);
         sharkBoughtRT.offsetMin = sharkBoughtRT.offsetMax = Vector2.zero;
 
         // Metal-coloured swatch with the shark picture (texture drawn at runtime by SharkSwatch)
@@ -2896,14 +2906,64 @@ public static partial class GameSetup
 
         sharkBoughtGO.SetActive(false);
 
+        // Kraken ship card (Bought tab only — won by beating Level 7 three times, no SELL button)
+        var krakenBoughtGO = new GameObject("KrakenShipBoughtCard");
+        krakenBoughtGO.transform.SetParent(boughtContentGO.transform, false);
+        krakenBoughtGO.AddComponent<Image>().color = new Color(0.24f, 0.08f, 0.16f, 1f);
+        var krakenBoughtRT = krakenBoughtGO.GetComponent<RectTransform>();
+        krakenBoughtRT.anchorMin = new Vector2(0.68f, 0.70f);
+        krakenBoughtRT.anchorMax = new Vector2(0.98f, 0.98f);
+        krakenBoughtRT.offsetMin = krakenBoughtRT.offsetMax = Vector2.zero;
+
+        // Kraken King picture (texture drawn at runtime by KrakenSwatch)
+        var krakenSwatchGO = new GameObject("ColorSwatch");
+        krakenSwatchGO.transform.SetParent(krakenBoughtGO.transform, false);
+        krakenSwatchGO.AddComponent<Image>().color = KrakenShipVisual.CardBackground;
+        var krakenSwatchRT = krakenSwatchGO.GetComponent<RectTransform>();
+        krakenSwatchRT.anchorMin = new Vector2(0.05f, 0.45f);
+        krakenSwatchRT.anchorMax = new Vector2(0.95f, 0.92f);
+        krakenSwatchRT.offsetMin = krakenSwatchRT.offsetMax = Vector2.zero;
+
+        var krakenPicGO = new GameObject("KrakenPicture");
+        krakenPicGO.transform.SetParent(krakenSwatchGO.transform, false);
+        var krakenPicImg = krakenPicGO.AddComponent<RawImage>();
+        krakenPicImg.raycastTarget = false;
+        krakenPicGO.AddComponent<KrakenSwatch>();
+        var krakenPicFit = krakenPicGO.AddComponent<AspectRatioFitter>();
+        krakenPicFit.aspectMode  = AspectRatioFitter.AspectMode.FitInParent;
+        krakenPicFit.aspectRatio = KrakenShipVisual.CardAspect;
+
+        var krakenNameGO = MakeText("ShipNameText", krakenBoughtGO.transform, "KRAKEN SHIP", 20, Color.white);
+        var krakenNameRT = krakenNameGO.GetComponent<RectTransform>();
+        krakenNameRT.anchorMin = new Vector2(0f, 0.30f);
+        krakenNameRT.anchorMax = new Vector2(1f, 0.43f);
+        krakenNameRT.offsetMin = krakenNameRT.offsetMax = Vector2.zero;
+        krakenNameGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
+
+        var krakenSelectBtnGO = MakeButton("SelectButton", krakenBoughtGO.transform, "SELECT");
+        var krakenSelectBtnRT = krakenSelectBtnGO.GetComponent<RectTransform>();
+        krakenSelectBtnRT.anchorMin        = new Vector2(0.05f, 0.04f);
+        krakenSelectBtnRT.anchorMax        = new Vector2(0.95f, 0.26f);
+        krakenSelectBtnRT.sizeDelta        = Vector2.zero;
+        krakenSelectBtnRT.anchoredPosition = Vector2.zero;
+
+        var krakenSelectedLabelGO = MakeText("SelectedLabel", krakenBoughtGO.transform, "✓ SELECTED", 20, Color.green);
+        var krakenSelectedLabelRT = krakenSelectedLabelGO.GetComponent<RectTransform>();
+        krakenSelectedLabelRT.anchorMin = new Vector2(0.05f, 0.04f);
+        krakenSelectedLabelRT.anchorMax = new Vector2(0.95f, 0.26f);
+        krakenSelectedLabelRT.offsetMin = krakenSelectedLabelRT.offsetMax = Vector2.zero;
+        krakenSelectedLabelGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
+
+        krakenBoughtGO.SetActive(false);
+
         // Pirate ship card (Bought tab — initially inactive; RefreshShopUI activates on purchase)
         var piratBoughtGO = new GameObject("PiratShipBoughtCard");
         piratBoughtGO.transform.SetParent(boughtContentGO.transform, false);
         var piratBoughtImg = piratBoughtGO.AddComponent<Image>();
         piratBoughtImg.color = new Color(0.15f, 0.10f, 0.05f, 1f);
         var piratBoughtRT = piratBoughtGO.GetComponent<RectTransform>();
-        piratBoughtRT.anchorMin = new Vector2(0.42f, 0.38f);
-        piratBoughtRT.anchorMax = new Vector2(0.78f, 0.66f);
+        piratBoughtRT.anchorMin = new Vector2(0.35f, 0.38f);
+        piratBoughtRT.anchorMax = new Vector2(0.65f, 0.66f);
         piratBoughtRT.offsetMin = Vector2.zero;
         piratBoughtRT.offsetMax = Vector2.zero;
 
@@ -2959,8 +3019,8 @@ public static partial class GameSetup
         statsContentRT.offsetMin = Vector2.zero;
         statsContentRT.offsetMax = Vector2.zero;
 
-        // Table: header row + 6 data rows
-        // Row bands from top: header=0.84–1.0, then rows spaced 0.155 apart downward
+        // Table: header row + 7 data rows
+        // Row bands from top: header=0.84–1.0, then rows spaced rowHeight apart downward
         string[] colHeaders = { "SHIP",       "SIZE",  "HP", "SPD", "DMG",  "DELAY" };
         float[]  colMins    = {  0.00f,         0.30f,  0.45f, 0.57f, 0.70f, 0.83f  };
         float[]  colMaxs    = {  0.29f,         0.44f,  0.56f, 0.69f, 0.82f, 1.00f  };
@@ -2985,13 +3045,14 @@ public static partial class GameSetup
             cellGO.GetComponent<Text>().fontStyle = FontStyle.Bold;
         }
 
-        // Data rows: Blue, Yellow, YellowRed, Pirate, Shark, Black(bot)
+        // Data rows: Blue, Yellow, YellowRed, Pirate, Shark, Kraken, Black(bot)
         string[][] rows = {
             new[] { "BLUE",        "1.00", "7", "20", "1.0", "2.0s" },
             new[] { "YELLOW",      "1.00", "7", "40", "1.0", "2.0s" },
             new[] { "YELLOW-RED",  "1.00", "8", "24", "1.0", "2.0s" },
             new[] { "PIRATE",      "1.00", "7", "20", "1.2", "1.5s" },
             new[] { "SHARK",       "1.00", "6", "32", "1.2", "1.6s" },
+            new[] { "KRAKEN",      "1.00", "15", "35", "2.0", "1.2s" },
             new[] { "BLACK (BOT)", "0.66", "2", "15", "1.0", "2.5s" },
         };
         Color[] rowBgColors = {
@@ -3000,9 +3061,10 @@ public static partial class GameSetup
             new Color(0.18f, 0.04f, 0.04f, 0.85f),
             new Color(0.12f, 0.08f, 0.04f, 0.85f),
             new Color(0.14f, 0.17f, 0.20f, 0.85f),
+            new Color(0.26f, 0.08f, 0.18f, 0.85f),
             new Color(0.08f, 0.08f, 0.08f, 0.85f),
         };
-        float rowHeight = 0.138f; // 6 data rows fit under the header (0.84 → 0.012)
+        float rowHeight = 0.118f; // 7 data rows fit under the header (0.84 → 0.012)
         float rowTop    = 0.84f;
 
         for (int r = 0; r < rows.Length; r++)
@@ -3069,6 +3131,9 @@ public static partial class GameSetup
         script.sharkShipBoughtCard        = sharkBoughtGO;
         script.sharkShipSelectButton      = sharkSelectBtnGO.GetComponent<Button>();
         script.sharkShipSelectedLabel     = sharkSelectedLabelGO.GetComponent<Text>();
+        script.krakenShipBoughtCard       = krakenBoughtGO;
+        script.krakenShipSelectButton     = krakenSelectBtnGO.GetComponent<Button>();
+        script.krakenShipSelectedLabel    = krakenSelectedLabelGO.GetComponent<Text>();
         script.piratShipToBuyCard         = piratToBuyGO;
         script.piratShipBoughtCard        = piratBoughtGO;
         script.buyPiratShipButton         = piratBuyBtnGO.GetComponent<Button>();
@@ -3119,6 +3184,9 @@ public static partial class GameSetup
         UnityEventTools.AddPersistentListener(
             sharkSelectBtnGO.GetComponent<Button>().onClick,
             script.OnSelectSharkShip);
+        UnityEventTools.AddPersistentListener(
+            krakenSelectBtnGO.GetComponent<Button>().onClick,
+            script.OnSelectKrakenShip);
         UnityEventTools.AddPersistentListener(
             piratBuyBtnGO.GetComponent<Button>().onClick,
             script.OnBuyPiratShipClicked);

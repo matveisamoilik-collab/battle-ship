@@ -110,7 +110,8 @@ public static class ModernShipVisual
         return root;
     }
 
-    static Material Mat(Material template, Color c, float metallic, float smoothness)
+    // Mat / Part / Ring / MeshObject / MeshBuilder are shared with KrakenShipVisual and InkShot
+    internal static Material Mat(Material template, Color c, float metallic, float smoothness)
     {
         var m = template != null ? new Material(template) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
         m.SetColor("_BaseColor", c);
@@ -119,7 +120,7 @@ public static class ModernShipVisual
         return m;
     }
 
-    static GameObject Part(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat,
+    internal static GameObject Part(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat,
                            Vector3 euler = default)
     {
         var go = GameObject.CreatePrimitive(type);
@@ -381,14 +382,14 @@ public static class ModernShipVisual
     static Vector3 L(Vector3 p) => new Vector3(-p.x, p.y, p.z);
 
     // Closed polygon: right side stern→bow tip, then left side bow→stern
-    static List<Vector3> Ring(Vector3[] right)
+    internal static List<Vector3> Ring(Vector3[] right)
     {
         var ring = new List<Vector3>(right);
         for (int i = right.Length - 2; i >= 0; i--) ring.Add(L(right[i]));
         return ring;
     }
 
-    static void MeshObject(Transform parent, string name, Mesh mesh, Material mat)
+    internal static void MeshObject(Transform parent, string name, Mesh mesh, Material mat)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -396,7 +397,7 @@ public static class ModernShipVisual
         go.AddComponent<MeshRenderer>().sharedMaterial = mat;
     }
 
-    class MeshBuilder
+    internal class MeshBuilder
     {
         readonly List<Vector3> v  = new List<Vector3>();
         readonly List<Vector2> uv = new List<Vector2>();

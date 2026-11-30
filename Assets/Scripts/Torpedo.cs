@@ -8,6 +8,7 @@ public class Torpedo : MonoBehaviour
     public float damage = 1f;
     public GameObject explosionPrefab;
     public bool isPlayerTorpedo = false;
+    [HideInInspector] public float jamSeconds; // > 0 = Kraken ship ink shot: enemy ships it hits can't fire for this long
 
     private Rigidbody rb;
     // Prevents self-collision with the firing ship on the spawn frame
@@ -48,7 +49,11 @@ public class Torpedo : MonoBehaviour
         if (isPlayerTorpedo && root.CompareTag("Enemy"))
         {
             BotShip bot = root.GetComponent<BotShip>();
-            if (bot != null) bot.TakeDamage(damage);
+            if (bot != null)
+            {
+                bot.TakeDamage(damage);
+                if (jamSeconds > 0f) bot.JamGuns(jamSeconds);
+            }
             HitEffect();
         }
         else if (!isPlayerTorpedo && root.CompareTag("Player"))
@@ -78,7 +83,9 @@ public class Torpedo : MonoBehaviour
 
     void SpawnExplosion()
     {
-        if (explosionPrefab != null)
+        if (jamSeconds > 0f)
+            InkShot.Burst(explosionPrefab, transform.position);
+        else if (explosionPrefab != null)
             Instantiate(explosionPrefab, transform.position, Quaternion.identity);
     }
 }

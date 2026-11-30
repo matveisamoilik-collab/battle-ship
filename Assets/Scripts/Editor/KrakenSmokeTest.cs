@@ -19,6 +19,8 @@ public static class KrakenSmokeTest
 {
     const string ActiveKey = "KrakenSmoke_Active";
     const string PrevKey   = "KrakenSmoke_PrevLevel";
+    const string PrevWinsKey  = "KrakenSmoke_PrevWins";    // the test's victory must not count toward
+    const string PrevOwnedKey = "KrakenSmoke_PrevOwned";   // the Kraken ship unlock
     const string DoneKey   = "KrakenSmoke_Done";
     const string ErrKey    = "KrakenSmoke_Errors";
 
@@ -51,6 +53,8 @@ public static class KrakenSmokeTest
         SessionState.SetBool(DoneKey, false);
         SessionState.SetInt(ErrKey, 0);
         SessionState.SetInt(PrevKey, PlayerPrefs.GetInt("CurrentLevel", 1));
+        SessionState.SetInt(PrevWinsKey,  KrakenUnlock.Wins);
+        SessionState.SetInt(PrevOwnedKey, KrakenUnlock.Owned ? 1 : 0);
         PlayerPrefs.SetInt("CurrentLevel", 7);
         PlayerPrefs.Save();
         File.WriteAllText(ReportPath, "[KrakenSmoke] start " + System.DateTime.Now.ToString("o") + "\n");
@@ -312,6 +316,8 @@ public static class KrakenSmokeTest
     {
         EditorApplication.update -= Tick;
         PlayerPrefs.SetInt("CurrentLevel", SessionState.GetInt(PrevKey, 1));
+        PlayerPrefs.SetInt(KrakenUnlock.WinsKey,  SessionState.GetInt(PrevWinsKey, 0));
+        PlayerPrefs.SetInt(KrakenUnlock.OwnedKey, SessionState.GetInt(PrevOwnedKey, 0));
         PlayerPrefs.Save();
         int errs = SessionState.GetInt(ErrKey, 0);
         File.AppendAllText(ReportPath, $"[KrakenSmoke] finished: {errs} error(s). CurrentLevel restored to {SessionState.GetInt(PrevKey, 1)}\n");

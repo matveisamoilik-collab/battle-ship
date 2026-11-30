@@ -33,6 +33,10 @@ public class MainMenu : MonoBehaviour
     public Button     sharkShipSelectButton;
     public Text       sharkShipSelectedLabel;
 
+    public GameObject krakenShipBoughtCard;
+    public Button     krakenShipSelectButton;
+    public Text       krakenShipSelectedLabel;
+
     public GameObject piratShipToBuyCard;
     public GameObject piratShipBoughtCard;
     public Button     buyPiratShipButton;
@@ -215,6 +219,13 @@ public class MainMenu : MonoBehaviour
         if (sharkShipSelectButton  != null) sharkShipSelectButton.gameObject.SetActive(sharkOwned && !sharkSelected);
         if (sharkShipSelectedLabel != null) sharkShipSelectedLabel.gameObject.SetActive(sharkOwned && sharkSelected);
 
+        bool krakenOwned    = KrakenUnlock.Owned;
+        bool krakenSelected = selected == KrakenUnlock.ShipId;
+
+        if (krakenShipBoughtCard    != null) krakenShipBoughtCard.SetActive(krakenOwned);
+        if (krakenShipSelectButton  != null) krakenShipSelectButton.gameObject.SetActive(krakenOwned && !krakenSelected);
+        if (krakenShipSelectedLabel != null) krakenShipSelectedLabel.gameObject.SetActive(krakenOwned && krakenSelected);
+
         bool piratOwned    = PlayerPrefs.GetInt("PiratShipOwned", 0) == 1;
         bool piratSelected = selected == "pirat";
 
@@ -261,6 +272,13 @@ public class MainMenu : MonoBehaviour
     public void OnSelectSharkShip()
     {
         PlayerPrefs.SetString("SelectedShip", "shark");
+        PlayerPrefs.Save();
+        RefreshShopUI();
+    }
+
+    public void OnSelectKrakenShip()
+    {
+        PlayerPrefs.SetString("SelectedShip", KrakenUnlock.ShipId);
         PlayerPrefs.Save();
         RefreshShopUI();
     }
@@ -360,6 +378,8 @@ public class MainMenu : MonoBehaviour
                 if (PlayerPrefs.GetString("SelectedShip", "blue") == "shark")
                     PlayerPrefs.SetString("SelectedShip", "blue");
             }
+            // Kraken ship (Level 7 reward) and its win progress — no coins to deduct
+            if (KrakenUnlock.Reset()) refunded++;
             if (PlayerPrefs.GetInt("PiratShipOwned", 0) == 1)
             {
                 CoinManager.Instance?.AddCoins(-200);

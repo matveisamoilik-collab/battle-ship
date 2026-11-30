@@ -57,6 +57,7 @@ public static class Loc
         Add("WHITE SHIP", "БЕЛЫЙ КОРАБЛЬ", "BIAŁY STATEK");
         Add("PIRAT SHIP", "ПИРАТСКИЙ КОРАБЛЬ", "STATEK PIRACKI");
         Add("SHARK SHIP", "КОРАБЛЬ-АКУЛА", "STATEK REKIN");
+        Add("KRAKEN SHIP", "КОРАБЛЬ КРАКЕНА", "STATEK KRAKENA");
         Add("PROMO CODE", "ПРОМОКОД", "KOD PROMOCYJNY");
         Add("Enter code...", "Введите код...", "Wpisz kod...");
         Add("REDEEM", "АКТИВИРОВАТЬ", "AKTYWUJ");
@@ -111,6 +112,9 @@ public static class Loc
         Add("YOUR SHIP", "ВАШ КОРАБЛЬ", "TWÓJ STATEK");
         Add("ENEMY SHIP", "КОРАБЛЬ ВРАГА", "STATEK WROGA");
         Add("VICTORY!", "ПОБЕДА!", "ZWYCIĘSTWO!");
+        Add("NEW SHIP: KRAKEN!", "НОВЫЙ КОРАБЛЬ: КРАКЕН!", "NOWY STATEK: KRAKEN!");
+        Add("KRAKEN SHIP: {0}/{1} WINS", "КОРАБЛЬ КРАКЕНА: ПОБЕДЫ {0}/{1}", "STATEK KRAKENA: WYGRANE {0}/{1}");
+        Add("INK", "ЧЕРНИЛА", "ATRAMENT");
         Add("DEFEATED", "ПОРАЖЕНИЕ", "PORAŻKA");
         Add("PLAY AGAIN", "ИГРАТЬ СНОВА", "ZAGRAJ PONOWNIE");
         Add("MAIN MENU", "ГЛАВНОЕ МЕНЮ", "MENU GŁÓWNE");
@@ -172,6 +176,7 @@ public static class Loc
         More("WHITE SHIP", "БЕЛЫ КАРАБЕЛЬ", "БІЛИЙ КОРАБЕЛЬ", "BARCO BLANCO", "白色战舰", "السفينة البيضاء");
         More("PIRAT SHIP", "ПІРАЦКІ КАРАБЕЛЬ", "ПІРАТСЬКИЙ КОРАБЕЛЬ", "BARCO PIRATA", "海盗船", "سفينة القراصنة");
         More("SHARK SHIP", "КАРАБЕЛЬ-АКУЛА", "КОРАБЕЛЬ-АКУЛА", "BARCO TIBURÓN", "鲨鱼战舰", "سفينة القرش");
+        More("KRAKEN SHIP", "КАРАБЕЛЬ КРАКЕНА", "КОРАБЕЛЬ КРАКЕНА", "BARCO KRAKEN", "克拉肯战舰", "سفينة الكراكن");
         More("PROMO CODE", "ПРАМАКОД", "ПРОМОКОД", "CÓDIGO PROMOCIONAL", "兑换码", "رمز ترويجي");
         More("Enter code...", "Увядзіце код...", "Введіть код...", "Introduce el código...", "输入兑换码...", "أدخل الرمز...");
         More("REDEEM", "АКТЫВАВАЦЬ", "АКТИВУВАТИ", "CANJEAR", "兑换", "استبدال");
@@ -227,6 +232,10 @@ public static class Loc
         More("YOUR SHIP", "ВАШ КАРАБЕЛЬ", "ВАШ КОРАБЕЛЬ", "TU BARCO", "你的战舰", "سفينتك");
         More("ENEMY SHIP", "КАРАБЕЛЬ ВОРАГА", "КОРАБЕЛЬ ВОРОГА", "BARCO ENEMIGO", "敌方战舰", "سفينة العدو");
         More("VICTORY!", "ПЕРАМОГА!", "ПЕРЕМОГА!", "¡VICTORIA!", "胜利！", "النصر!");
+        More("NEW SHIP: KRAKEN!", "НОВЫ КАРАБЕЛЬ: КРАКЕН!", "НОВИЙ КОРАБЕЛЬ: КРАКЕН!", "¡NUEVO BARCO: KRAKEN!", "新战舰：克拉肯！", "سفينة جديدة: الكراكن!");
+        More("KRAKEN SHIP: {0}/{1} WINS", "КАРАБЕЛЬ КРАКЕНА: ПЕРАМОГІ {0}/{1}", "КОРАБЕЛЬ КРАКЕНА: ПЕРЕМОГИ {0}/{1}",
+             "BARCO KRAKEN: {0}/{1} VICTORIAS", "克拉肯战舰：胜利 {0}/{1}", "سفينة الكراكن - الانتصارات: {0}/{1}");
+        More("INK", "ЧАРНІЛА", "ЧОРНИЛО", "TINTA", "墨汁", "حبر");
         More("DEFEATED", "ПАРАЗА", "ПОРАЗКА", "DERROTA", "失败", "هزيمة");
         More("PLAY AGAIN", "ГУЛЯЦЬ ЗНОЎ", "ГРАТИ ЗНОВУ", "JUGAR DE NUEVO", "再玩一次", "العب مجددا");
         More("MAIN MENU", "ГАЛОЎНАЕ МЕНЮ", "ГОЛОВНЕ МЕНЮ", "MENÚ PRINCIPAL", "主菜单", "القائمة الرئيسية");
@@ -307,6 +316,7 @@ public static class Loc
         Vo("WHITE SHIP", "VALKÕA LAIVA");
         Vo("PIRAT SHIP", "MERIROSVO LAIVA");
         Vo("SHARK SHIP", "AKULA-LAIVA");
+        Vo("KRAKEN SHIP", "KRAKENI LAIVA");
         Vo("PROMO CODE", "PROMOKOODI");
         Vo("Enter code...", "Kirjuta koodi...");
         Vo("REDEEM", "OTA VASTAA");
@@ -361,6 +371,9 @@ public static class Loc
         Vo("YOUR SHIP", "SIÄ LAIVA");
         Vo("ENEMY SHIP", "VAINLAIZÕ LAIVA");
         Vo("VICTORY!", "VÕITTO!");
+        Vo("NEW SHIP: KRAKEN!", "UUSI LAIVA: KRAKEN!");
+        Vo("KRAKEN SHIP: {0}/{1} WINS", "KRAKENI LAIVA: VÕITOD {0}/{1}");
+        Vo("INK", "TŠERNILA");
         Vo("DEFEATED", "KAOTUZ");
         Vo("PLAY AGAIN", "MÄNGIÄ VIEL");
         Vo("MAIN MENU", "PÄÄMENJU");

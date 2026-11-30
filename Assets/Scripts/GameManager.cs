@@ -9,6 +9,7 @@ public class GameManager : MonoBehaviour
     [Header("End Panel")]
     public GameObject endPanel;
     public Text resultText;
+    public Text rewardText;   // line under VICTORY! (Kraken ship unlock progress), hidden otherwise
     public Button playAgainButton;
     public Button mainMenuButton;
 
@@ -266,6 +267,14 @@ public class GameManager : MonoBehaviour
         {
             PlayerPrefs.SetInt("CurrentLevel", playingLevel + 1);
             PlayerPrefs.Save();
+        }
+
+        // Level 7 wins unlock the Kraken ship
+        string reward = playingLevel == 7 ? KrakenUnlock.RegisterWin() : null;
+        if (rewardText != null && reward != null)
+        {
+            rewardText.text = reward;
+            rewardText.gameObject.SetActive(true);
         }
 
         SoundManager.Play("victory", 0.9f, 0f);
