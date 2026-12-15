@@ -42,6 +42,9 @@ public class PlayerShip : MonoBehaviour
     private const float IslandCrashDamage          = 1f;
     private const float IslandTouchMargin          = 0.5f; // hysteresis so resting against the coast isn't re-counted
     private bool        wasTouchingIsland;
+    private const int   ShipCrashDamageLevel = 8;     // only the L8 stone ship hurts on contact
+    private const float ShipCrashDamage      = 1f;
+    private bool        wasTouchingShip;
 
     // Level 5 anchor pull — while active, player input is ignored and the ship is dragged to pullTarget
     private bool    isPulled;
@@ -322,9 +325,31 @@ public class PlayerShip : MonoBehaviour
         transform.position = pos;
         transform.position = PushOutOfIslands(transform.position);
         if (Time.time > nextEnemyRefresh) RefreshEnemyList();
+        bool touchingShip = false;
+        BotShip hitBot = null;
         foreach (var bot in enemies)
             if (bot != null)
-                transform.position = PushOutOfShip(transform.position, bot.transform);
+            {
+                bool t = false;
+                transform.position = PushOutOfShip(transform.position, bot, ref t);
+                if (t) { touchingShip = true; hitBot = bot; }
+            }
+
+        // Level 8 only: ramming the stone ship costs the PLAYER 1 HP (the stone ship takes nothing),
+        // once per new contact, not every frame while the hulls stay pressed together.
+        if (touchingShip && !wasTouchingShip && GameManager.Instance != null
+            && GameManager.Instance.PlayingLevel == ShipCrashDamageLevel && !GameManager.Instance.IsGameOver)
+        {
+            Vector3 toMe = transform.position - hitBot.transform.position;
+            toMe.y = 0f;
+            Vector3 contact = hitBot.transform.position + toMe.normalized * hitBot.HullRadius;
+            var hull = transform.Find("Hull")?.GetComponent<MeshRenderer>();
+            ShipCrashEffect.Play(contact, toMe,
+                torpedoPrefab != null ? torpedoPrefab.GetComponent<Torpedo>()?.explosionPrefab : null,
+                hull != null ? hull.sharedMaterial : null);
+            TakeDamage(ShipCrashDamage);
+        }
+        wasTouchingShip = touchingShip;
     }
 
     void TryShake()
@@ -334,13 +359,18 @@ public class PlayerShip : MonoBehaviour
         GameManager.Instance?.ShakeCamera(0.35f, 1.5f);
     }
 
-    Vector3 PushOutOfShip(Vector3 pos, Transform other)
+    Vector3 PushOutOfShip(Vector3 pos, BotShip bot, ref bool touching)
     {
-        if (other == null) return pos;
-        const float combinedRadius = 12f; // 6 (self) + 6 (other)
+        if (bot == null) return pos;
+        Transform other = bot.transform;
+        // 6 (own hull half-length) + the bot's real half-length — the L8 stone ship is 1.15× bigger,
+        // so a fixed 12 let the bot hold the gap at 12.9 and the contact was never detected.
+        float combinedRadius = 6f + bot.HullRadius;
         float dx = pos.x - other.position.x;
         float dz = pos.z - other.position.z;
         float distSq = dx * dx + dz * dz;
+        float touchDist = combinedRadius + IslandTouchMargin;
+        if (distSq < touchDist * touchDist) touching = true;
         if (distSq < combinedRadius * combinedRadius && distSq > 0.0001f)
         {
             float dist = Mathf.Sqrt(distSq);

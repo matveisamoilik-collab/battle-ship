@@ -89,6 +89,9 @@ public static class ClaudeBridge
     [MenuItem("ShipButtlr/Capture Level 7 Screenshots")]
     public static void CaptureLevel7() => Capture(7);
 
+    [MenuItem("ShipButtlr/Capture Level 8 Screenshots")]
+    public static void CaptureLevel8() => Capture(8);
+
     // Opens GameScene, shows only the given level's island set (as GameManager does at runtime),
     // and renders the game camera views to PNG. The scene is reloaded afterwards, so nothing is saved.
     public static void Capture(int level)
@@ -102,7 +105,7 @@ public static class ClaudeBridge
         }
         EditorSceneManager.OpenScene("Assets/Scenes/GameScene.unity", OpenSceneMode.Single);
 
-        string[] roots = { "Level2_Islands", "Level3_SkullShoals", "Level4_Volcano", "Level5_AnchorBay", "Level6_Dreadhold", "Level4_Clouds", "Level7_KrakensThrone" };
+        string[] roots = { "Level2_Islands", "Level3_SkullShoals", "Level4_Volcano", "Level5_AnchorBay", "Level6_Dreadhold", "Level4_Clouds", "Level7_KrakensThrone", "Level8_JungleTemple" };
         foreach (var go in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             if (go.parent != null) continue;
@@ -111,7 +114,7 @@ public static class ClaudeBridge
             bool on = (n == "Level2_Islands" && level == 2) || (n == "Level3_SkullShoals" && level == 3)
                    || ((n == "Level4_Volcano" || n == "Level4_Clouds") && level == 4)
                    || (n == "Level5_AnchorBay" && level == 5) || (n == "Level6_Dreadhold" && level == 6)
-                   || (n == "Level7_KrakensThrone" && level == 7);
+                   || (n == "Level7_KrakensThrone" && level == 7) || (n == "Level8_JungleTemple" && level == 8);
             go.gameObject.SetActive(on);
         }
 
@@ -144,6 +147,21 @@ public static class ClaudeBridge
             PoseLevel7();
         }
 
+        GameObject stone = null;
+        if (level == 8)
+        {
+            // The bot's stone ship is attached at runtime — show the visual prefab the way BotShip sizes it
+            if (bot != null) bot.SetActive(false);
+            var vis = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/StoneShipVisual.prefab");
+            if (vis != null)
+            {
+                stone = (GameObject)Object.Instantiate(vis);
+                stone.transform.position   = new Vector3(16f, 0.6f, -34f);
+                stone.transform.rotation   = Quaternion.Euler(0f, 215f, 0f);
+                stone.transform.localScale = Vector3.one * (12f / 13.25f * ShipData.Stone.size);
+            }
+        }
+
         Vector3 p = player.transform.position;
         // 1. Exactly what CameraFollow shows at game start
         Shot(cam, p - player.transform.forward * 21.6f + Vector3.up * 8.8f, p + Vector3.up * 5f, prefix + "1_gameplay.png");
@@ -168,6 +186,13 @@ public static class ClaudeBridge
             Shot(cam, new Vector3(40f, 20f, -70f), new Vector3(25f, 10f, -32f), prefix + "9_tentacles.png");
         }
 
+        if (level == 8)
+        {
+            Shot(cam, new Vector3(0f, 12f, -40f), new Vector3(0f, 12f, 0f), prefix + "3_statue.png");
+            Shot(cam, new Vector3(6f, 7f, -48f), new Vector3(16f, 2.5f, -34f), prefix + "4_stoneship.png");
+        }
+
+        if (stone != null) Object.DestroyImmediate(stone);
         if (boat != null) Object.DestroyImmediate(boat);
         // Discard every temporary change
         EditorSceneManager.OpenScene(string.IsNullOrEmpty(previous) ? "Assets/Scenes/GameScene.unity" : previous, OpenSceneMode.Single);

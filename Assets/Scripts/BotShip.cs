@@ -22,6 +22,9 @@ public class BotShip : MonoBehaviour
     [Header("Level 6 Visual")]
     public GameObject boatModel;
 
+    [Header("Level 8 Visual")]
+    public GameObject stoneShipModel;   // StoneShipVisual.prefab (rock ship with lianas, bow +Z, L8 materials)
+
     [Header("Variant")]
     [HideInInspector] public bool spawnAsPurple; // set by GameManager right after Instantiate (Level 5 split)
     [HideInInspector] public bool spawnAsBoat;   // set by GameManager right after Instantiate (Level 6 pillar)
@@ -33,6 +36,8 @@ public class BotShip : MonoBehaviour
 
     private float minPlayerDist;   // set in Start() based on ship size
     private float shipHullRadius;  // half hull length, used for collision checks
+    public  float HullRadius => shipHullRadius > 0f ? shipHullRadius : 6f;
+    private bool  solidHull;       // L8 stone ship: the player can't shove it — it blocks like an island
 
     private float currentHP;
     private float torpedoDamage;
@@ -56,12 +61,14 @@ public class BotShip : MonoBehaviour
         bool isBlack  = !special && level == 4;
         bool isPirat  = !special && level == 3;
         bool isRed    = !special && (level == 1 || level == 2 || level == 5);
+        bool isStone  = !special && level == 8;
 
         ShipStats stats = isPurple ? ShipData.Purple
                         : isBoat   ? ShipData.Boat
                         : isBlack  ? ShipData.Black
                         : isPirat  ? ShipData.Pirate
                         : isRed    ? ShipData.Red
+                        : isStone  ? ShipData.Stone
                                    : ShipData.Blue;
         moveSpeed        = stats.speed;
         maxHP            = stats.hp;
@@ -75,6 +82,12 @@ public class BotShip : MonoBehaviour
         bool twoThirds = isBlack || isBoat;
         shipHullRadius = isPurple ? 3f  : (twoThirds ? 4f  : 6f);   // half hull length
         minPlayerDist  = isPurple ? 13f : (twoThirds ? 14f : 18f);  // self + player half-lengths + buffer
+        if (isStone)
+        {
+            shipHullRadius = 6f * ShipData.Stone.size;   // 1.15× hull
+            minPlayerDist  = 18f + shipHullRadius - 6f;
+            solidHull      = true;
+        }
 
         GameObject playerGO = GameObject.FindWithTag("Player");
         if (playerGO != null) player = playerGO.transform;
@@ -82,8 +95,23 @@ public class BotShip : MonoBehaviour
         nextFireTime = Time.time + currentFireDelay;
         islands = FindObjectsByType<IslandData>(FindObjectsSortMode.None);
 
-        if (isBoat) ApplyBoatVisual();
-        else        ApplyBotShipVisual(isBlack, isPirat, isRed, isPurple);
+        if (isBoat)       ApplyBoatVisual();
+        else if (isStone) ApplyStoneShipVisual();
+        else              ApplyBotShipVisual(isBlack, isPirat, isRed, isPurple);
+    }
+
+    // Level 8: a ship of rough stone overgrown with moss and lianas, 1.15× the normal size
+    void ApplyStoneShipVisual()
+    {
+        float s = ShipData.Stone.size;
+        transform.localScale = new Vector3(s, s, s);
+        if (stoneShipModel == null)
+        {
+            ApplyColorShipVisual(new Color(0.45f, 0.43f, 0.40f));
+            return;
+        }
+        // The prefab root is already turned bow +Z (Build All applies the import yaw fix inside it)
+        AttachModel(stoneShipModel, Vector3.zero, "StoneShipVisual", centerXZ: true);
     }
 
     void ApplyBoatVisual()
@@ -266,7 +294,15 @@ public class BotShip : MonoBehaviour
         desired.y = 0f;
 
         Vector3 p = new Vector3(player.position.x, 0f, player.position.z);
-        if (Vector3.Distance(desired, p) < minPlayerDist)
+        if (solidHull)
+        {
+            // Stone ship: never teleported out to the ring when the player rams in — inside the ring it
+            // only moves if the step takes it further away, otherwise it stands like a rock.
+            float dNew = Vector3.Distance(desired, p);
+            if (dNew < minPlayerDist && dNew <= Vector3.Distance(new Vector3(start.x, 0f, start.z), p))
+                return 0f;
+        }
+        else if (Vector3.Distance(desired, p) < minPlayerDist)
         {
             Vector3 dir = desired - p;
             dir.y = 0f;
@@ -297,7 +333,10 @@ public class BotShip : MonoBehaviour
         pos.y = 0f;
         transform.position = pos;
         transform.position = PushOutOfIslands(transform.position);
-        transform.position = PushOutOfShip(transform.position, player);
+        // The stone ship never yields to the player: PlayerShip resolves the contact on its side
+        // (stops the player at the hull and charges the crash), exactly like running into an island.
+        if (!solidHull)
+            transform.position = PushOutOfShip(transform.position, player);
     }
 
     Vector3 PushOutOfShip(Vector3 pos, Transform other)

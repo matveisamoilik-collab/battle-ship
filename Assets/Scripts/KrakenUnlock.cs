@@ -12,7 +12,8 @@ public static class KrakenUnlock
     public static bool Owned => PlayerPrefs.GetInt(OwnedKey, 0) == 1;
     public static int  Wins  => PlayerPrefs.GetInt(WinsKey, 0);
 
-    // Counts one Level 7 win. Returns the (translated) line for the victory panel, or null when the ship is already owned.
+    // Counts one Level 7 win. Returns the (translated) unlock line for the victory panel on the win that unlocks
+    // the ship, otherwise null — the win progress itself is kept secret (never shown to the player).
     public static string RegisterWin()
     {
         if (Owned) return null;
@@ -20,9 +21,7 @@ public static class KrakenUnlock
         PlayerPrefs.SetInt(WinsKey, wins);
         if (wins >= WinsNeeded) PlayerPrefs.SetInt(OwnedKey, 1);
         PlayerPrefs.Save();
-        return wins >= WinsNeeded
-            ? Loc.T("NEW SHIP: KRAKEN!")
-            : Loc.F("KRAKEN SHIP: {0}/{1} WINS", wins, WinsNeeded);
+        return wins >= WinsNeeded ? Loc.T("NEW SHIP: KRAKEN!") : null;
     }
 
     // "resett" promo code: removes the ship and the win progress. Returns false when there was nothing to reset.

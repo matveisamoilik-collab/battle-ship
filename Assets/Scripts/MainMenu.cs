@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -81,6 +82,12 @@ public class MainMenu : MonoBehaviour
     void Start()
     {
         levelToPlay = -1;
+        // Level 7 beaten before Level 8 existed (progress was capped at 7): open Level 8 now
+        if (MapProgress.Map2Unlocked && PlayerPrefs.GetInt("CurrentLevel", 1) < 8)
+        {
+            PlayerPrefs.SetInt("CurrentLevel", 8);
+            PlayerPrefs.Save();
+        }
         if (coinsText != null) MenuStyler.Apply(coinsText.canvas != null ? coinsText.canvas.transform : coinsText.transform.parent);
         BuildLanguageSelector();
         RefreshShopUI();
@@ -406,6 +413,7 @@ public class MainMenu : MonoBehaviour
         {
             PlayerPrefs.SetInt("CurrentLevel", 1);
             PlayerPrefs.Save();
+            MapProgress.Lock();
             promoCodeInput.text     = "";
             promoFeedbackText.color = Color.cyan;
             promoFeedbackText.text  = Loc.T("Level reset to 1.");
@@ -479,14 +487,10 @@ public class MainMenu : MonoBehaviour
 
     public void OnMapClicked()
     {
-        RefreshMapImage();
-        int lvl = PlayerPrefs.GetInt("CurrentLevel", 1);
-        if (island2Button != null) island2Button.interactable = lvl >= 2;
-        if (island3Button != null) island3Button.interactable = lvl >= 3;
-        if (island4Button != null) island4Button.interactable = lvl >= 4;
-        if (island5Button != null) island5Button.interactable = lvl >= 5;
-        if (island6Button != null) island6Button.interactable = lvl >= 6;
-        if (island7Button != null) island7Button.interactable = lvl >= 7;
+        EnsureMapPager();
+        // Open on the newest unlocked page
+        mapPage = MapProgress.UnlockedPages - 1;
+        ShowMapPage();
         if (mapPanel != null) mapPanel.SetActive(true);
     }
 
@@ -541,7 +545,8 @@ public class MainMenu : MonoBehaviour
     {
         if (mapImage == null) return;
         int lvl = PlayerPrefs.GetInt("CurrentLevel", 1);
-        string spriteName = lvl >= 7 ? "Level_7"
+        string spriteName = mapPage >= 1 ? "Level_8"
+                          : lvl >= 7 ? "Level_7"
                           : lvl >= 6 ? "Level_6"
                           : lvl >= 5 ? "Level_5"
                           : lvl >= 4 ? "Level_4"
@@ -550,5 +555,192 @@ public class MainMenu : MonoBehaviour
                                      : "Level_1";
         var sprite = Resources.Load<Sprite>(spriteName);
         if (sprite != null) mapImage.sprite = sprite;
+    }
+
+    // ---- Map pages ---------------------------------------------------------------------------------------------
+    // Page 0 = levels 1–7 (Level_1…Level_7.png), page 1 = levels 8+ (Level_8.png, unlocked by winning Level 7).
+    // The arrows and page dots are built at runtime, so no Build All is needed. Page 1 has no playable island yet.
+
+    int        mapPage;
+    Button     mapPrevButton, mapNextButton;
+    Image[]    mapPageDots;
+    Button[]   mapPage1Islands;
+    Button     island8Button;     // map page 2: Jungle Temple
+
+    void ShowMapPage()
+    {
+        int pages = MapProgress.UnlockedPages;
+        mapPage = Mathf.Clamp(mapPage, 0, pages - 1);
+        RefreshMapImage();
+
+        bool first = mapPage == 0;
+        int lvl = PlayerPrefs.GetInt("CurrentLevel", 1);
+        if (mapPage1Islands != null)
+            for (int i = 0; i < mapPage1Islands.Length; i++)
+            {
+                if (mapPage1Islands[i] == null) continue;
+                mapPage1Islands[i].gameObject.SetActive(first);
+                mapPage1Islands[i].interactable = lvl >= i + 1;
+            }
+
+        bool multi = pages > 1;
+        if (mapPrevButton != null) mapPrevButton.gameObject.SetActive(multi && mapPage > 0);
+        if (mapNextButton != null) mapNextButton.gameObject.SetActive(multi && mapPage < pages - 1);
+        if (mapPageDots != null)
+            for (int i = 0; i < mapPageDots.Length; i++)
+            {
+                mapPageDots[i].gameObject.SetActive(multi);
+                mapPageDots[i].color = i == mapPage ? new Color(1f, 0.82f, 0.35f, 1f) : new Color(1f, 1f, 1f, 0.45f);
+            }
+        if (island8Button != null)
+        {
+            island8Button.gameObject.SetActive(!first);
+            island8Button.interactable = lvl >= 8;
+        }
+    }
+
+    public void OnIsland8Clicked()
+    {
+        levelToPlay = 8;
+        SceneManager.LoadScene("GameScene");
+    }
+
+    public void OnMapPrevClicked() { mapPage--; ShowMapPage(); }
+    public void OnMapNextClicked() { mapPage++; ShowMapPage(); }
+
+    void Update()
+    {
+        if (mapPanel == null || !mapPanel.activeSelf || MapProgress.UnlockedPages < 2) return;
+        var kb = Keyboard.current;
+        if (kb == null) return;
+        if (kb.leftArrowKey.wasPressedThisFrame  && mapPage > 0) OnMapPrevClicked();
+        if (kb.rightArrowKey.wasPressedThisFrame && mapPage < MapProgress.UnlockedPages - 1) OnMapNextClicked();
+    }
+
+    void EnsureMapPager()
+    {
+        if (mapPanel == null || mapPrevButton != null) return;
+        var panel = mapPanel.transform;
+
+        mapPage1Islands = new Button[7];
+        for (int i = 0; i < 7; i++)
+        {
+            var t = panel.Find("Island" + (i + 1) + "Button");
+            mapPage1Islands[i] = t != null ? t.GetComponent<Button>() : null;
+        }
+
+        var circle   = MakeMapSprite(MapCircleTexture());
+        var triangle = MakeMapSprite(MapTriangleTexture());
+        mapPrevButton = MakeMapArrow(panel, "MapPrevButton", circle, triangle, left: true);
+        mapNextButton = MakeMapArrow(panel, "MapNextButton", circle, triangle, left: false);
+        mapPrevButton.onClick.AddListener(OnMapPrevClicked);
+        mapNextButton.onClick.AddListener(OnMapNextClicked);
+        mapPrevButton.onClick.AddListener(() => SoundManager.Play("click"));
+        mapNextButton.onClick.AddListener(() => SoundManager.Play("click"));
+
+        // Page dots, bottom centre
+        mapPageDots = new Image[MapProgress.PageCount];
+        for (int i = 0; i < mapPageDots.Length; i++)
+        {
+            var go = new GameObject("MapPageDot" + i, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(panel, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(26f, 26f);
+            rt.anchoredPosition = new Vector2((i - (mapPageDots.Length - 1) * 0.5f) * 48f, 40f);
+            var img = go.GetComponent<Image>();
+            img.sprite = circle;
+            img.raycastTarget = false;
+            mapPageDots[i] = img;
+        }
+
+        // Island 8 — Jungle Temple, bottom-left of Level_8.png (island body ≈ x 50–330, y 600–850 px of 1536×1024,
+        // label excluded). Transparent hit area like the page-1 islands.
+        var i8 = new GameObject("Island8Button", typeof(RectTransform), typeof(Image), typeof(Button));
+        i8.transform.SetParent(panel, false);
+        var i8rt = (RectTransform)i8.transform;
+        i8rt.anchorMin = new Vector2(0.03f, 0.17f);
+        i8rt.anchorMax = new Vector2(0.22f, 0.41f);
+        i8rt.offsetMin = i8rt.offsetMax = Vector2.zero;
+        i8.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+        island8Button = i8.GetComponent<Button>();
+        island8Button.onClick.AddListener(OnIsland8Clicked);
+        island8Button.onClick.AddListener(() => SoundManager.Play("click"));
+
+        // Keep the close button on top of everything we added
+        var close = panel.Find("CloseButton");
+        if (close != null) close.SetAsLastSibling();
+    }
+
+    static Button MakeMapArrow(Transform parent, string name, Sprite circle, Sprite triangle, bool left)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(left ? 0f : 1f, 0.5f);
+        rt.sizeDelta = new Vector2(150f, 150f);
+        rt.anchoredPosition = new Vector2(left ? 100f : -100f, 0f);
+        var bg = go.GetComponent<Image>();
+        bg.sprite = circle;
+        bg.color = new Color(0.08f, 0.05f, 0.02f, 0.75f);
+        var btn = go.GetComponent<Button>();
+        var colors = btn.colors;
+        colors.highlightedColor = new Color(1f, 0.9f, 0.7f, 1f);
+        colors.pressedColor     = new Color(1f, 0.7f, 0.3f, 1f);
+        btn.colors = colors;
+
+        var arrow = new GameObject("Arrow", typeof(RectTransform), typeof(Image));
+        arrow.transform.SetParent(go.transform, false);
+        var art = (RectTransform)arrow.transform;
+        art.sizeDelta = new Vector2(70f, 70f);
+        art.anchoredPosition = new Vector2(left ? -6f : 6f, 0f); // optical centring of the triangle
+        art.localScale = new Vector3(left ? -1f : 1f, 1f, 1f);
+        var aimg = arrow.GetComponent<Image>();
+        aimg.sprite = triangle;
+        aimg.color = new Color(1f, 0.82f, 0.35f, 1f);
+        aimg.raycastTarget = false;
+        return btn;
+    }
+
+    static Sprite MakeMapSprite(Texture2D tex) =>
+        Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+
+    static Texture2D MapCircleTexture()
+    {
+        const int n = 128;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[n * n];
+        float r = n * 0.5f;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - r) * (x + 0.5f - r) + (y + 0.5f - r) * (y + 0.5f - r));
+                byte a = (byte)(Mathf.Clamp01(r - 1f - d + 0.5f) * 255f);
+                px[y * n + x] = new Color32(255, 255, 255, a);
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // Right-pointing triangle with anti-aliased edges
+    static Texture2D MapTriangleTexture()
+    {
+        const int n = 128;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var px = new Color32[n * n];
+        float x0 = n * 0.18f, x1 = n * 0.86f, h = n * 0.40f, cy = n * 0.5f;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float fx = x + 0.5f, fy = y + 0.5f;
+                float half = h * (x1 - fx) / (x1 - x0);           // half-height of the triangle at this x
+                float inside = Mathf.Min(fx - x0, half - Mathf.Abs(fy - cy));
+                byte a = (byte)(Mathf.Clamp01(inside + 0.5f) * 255f);
+                px[y * n + x] = new Color32(255, 255, 255, a);
+            }
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
     }
 }

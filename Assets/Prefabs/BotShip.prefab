@@ -86,6 +86,7 @@ MonoBehaviour:
   healthBar: {fileID: 0}
   piratShipModel: {fileID: 919132149155446097, guid: 7618980f547526a4f9f3321861df66a9, type: 3}
   boatModel: {fileID: 919132149155446097, guid: b2fadb1a5bd3dd0439101e14df99d5f1, type: 3}
+  stoneShipModel: {fileID: 5897214836671563677, guid: c9cf0e556371fd142846ca9f688c60a3, type: 3}
   spawnAsPurple: 0
   spawnAsBoat: 0
 --- !u!1 &7996641791232580405

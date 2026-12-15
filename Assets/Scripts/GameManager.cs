@@ -9,7 +9,7 @@ public class GameManager : MonoBehaviour
     [Header("End Panel")]
     public GameObject endPanel;
     public Text resultText;
-    public Text rewardText;   // line under VICTORY! (Kraken ship unlock progress), hidden otherwise
+    public Text rewardText;   // line under VICTORY! ("NEW SHIP: KRAKEN!" on the unlocking win), hidden otherwise
     public Button playAgainButton;
     public Button mainMenuButton;
 
@@ -26,6 +26,7 @@ public class GameManager : MonoBehaviour
     public GameObject islands5Root;
     public GameObject islands6Root;
     public GameObject islands7Root;
+    public GameObject islands8Root;
     public Text levelText;
 
     [Header("Level 6")]
@@ -39,7 +40,7 @@ public class GameManager : MonoBehaviour
     public GameObject cloudsRoot;
     public Light      directionalLight;
 
-    public  const int   MaxLevel         = 7;
+    public  const int   MaxLevel         = 8;
     private const float SurvivalDuration = 90f;
     private const float SpawnInterval    = 18f;
 
@@ -84,6 +85,7 @@ public class GameManager : MonoBehaviour
         if (islands5Root != null) islands5Root.SetActive(playingLevel == 5);
         if (islands6Root != null) islands6Root.SetActive(playingLevel == 6);
         if (islands7Root != null) islands7Root.SetActive(playingLevel == 7);
+        if (islands8Root != null) islands8Root.SetActive(playingLevel == 8);
         if (cloudsRoot   != null) cloudsRoot.SetActive(playingLevel == 4);
 
         // Level 6 starts with no enemy ship — only the castle cannons. Boats spawn from pillars.
@@ -269,7 +271,8 @@ public class GameManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
-        // Level 7 wins unlock the Kraken ship
+        // Level 7 wins unlock the second map page (levels 8+) and count toward the Kraken ship
+        if (playingLevel == 7) MapProgress.Unlock();
         string reward = playingLevel == 7 ? KrakenUnlock.RegisterWin() : null;
         if (rewardText != null && reward != null)
         {
