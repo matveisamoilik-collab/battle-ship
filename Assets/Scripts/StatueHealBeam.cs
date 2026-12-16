@@ -4,20 +4,21 @@ using UnityEngine;
 // ancient stone head on the jungle island and mends the ship by HealAmount every HealInterval seconds.
 // Added at runtime by BotShip to the stone ship — no Build All needed. Materials are clones of the
 // ship's hull material (URP Lit) with emission, so nothing new has to be included in the build.
-// While healing, the stone head (JungleIsland/StoneHead, a separate model since Build All) slowly turns
-// after the ship, up to MaxHeadYaw either side of its rest heading, and turns back once the beam stops.
+// While healing, the stone head (JungleIsland/StoneHead, a separate model) turns to face the ship and keeps
+// tracking it; the beam (and the heal timer) starts once the face is within AimTolerance of the ship.
+// After healing the head turns back to its rest heading (facing −Z, the player spawn).
 public class StatueHealBeam : MonoBehaviour
 {
     public const float HealBelowHP  = 5f;
     public const float HealInterval = 2f;
     public const float HealAmount   = 1f;
-    public const float MaxHeadYaw   = 25f;   // degrees either side of facing −Z
-    public const float HeadTurnSpeed = 20f;  // degrees per second
+    public const float HeadTurnSpeed = 60f;  // degrees per second
+    public const float AimTolerance  = 6f;   // the beam fires once the face is this close to the ship
 
     // Right eye socket of the stone head (island model, see 3d/level8/build_jungle.py: eyes at x ±1.2,
     // y 16.2, face plane z ≈ −7.2 after the import yaw fix); slightly in front of the socket.
     static readonly Vector3 EyeOffset = new Vector3(-1.2f, 16.2f, -7.45f);
-    static readonly Color BeamColor = new Color(0.35f, 1.00f, 0.45f);
+    static readonly Color BeamColor = new Color(0.20f, 1.00f, 0.35f);
     const int   BeamPoints = 16;
     const float BeamWidth  = 0.55f;
 
@@ -29,6 +30,7 @@ public class StatueHealBeam : MonoBehaviour
     LineRenderer beam;
     Transform eyeGlow;
     bool active;
+    bool beamOn;
     float nextHeal;
     float pulse;   // 1 right after a heal, fades to 0
 
@@ -44,7 +46,7 @@ public class StatueHealBeam : MonoBehaviour
             eye = head.Find("Eye");
         }
         Build();
-        SetVisible(false);
+        SetBeam(false);
     }
 
     void Build()
@@ -54,11 +56,11 @@ public class StatueHealBeam : MonoBehaviour
         Material template = hullMr != null ? hullMr.sharedMaterial : null;
         var mat = template != null ? new Material(template) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
         mat.name = "StatueBeam";
-        mat.SetColor("_BaseColor", BeamColor);
+        mat.SetColor("_BaseColor", BeamColor * 0.6f);
         mat.SetFloat("_Metallic", 0f);
         mat.SetFloat("_Smoothness", 0f);
         mat.EnableKeyword("_EMISSION");
-        mat.SetColor("_EmissionColor", BeamColor * 2.5f);
+        mat.SetColor("_EmissionColor", new Color(0.10f, 0.95f, 0.25f));   // stays green (brighter clips to white)
 
         var go = new GameObject("StatueHealBeam");   // not parented: the line is in world space
         beam = go.AddComponent<LineRenderer>();
@@ -79,8 +81,9 @@ public class StatueHealBeam : MonoBehaviour
         eyeGlow.position = eyePos;
     }
 
-    void SetVisible(bool on)
+    void SetBeam(bool on)
     {
+        beamOn = on;
         if (beam != null) beam.gameObject.SetActive(on);
         if (eyeGlow != null) eyeGlow.gameObject.SetActive(on);
     }
@@ -93,18 +96,22 @@ public class StatueHealBeam : MonoBehaviour
         if (want != active)
         {
             active = want;
-            SetVisible(want);
-            if (want)
-            {
-                nextHeal = Time.time + HealInterval;
-                pulse = 1f;
-                SoundManager.PlayAt("thunder", eyePos, 0.35f, 0.05f, 1.8f);
-            }
+            if (!want) SetBeam(false);
         }
+
         TurnHead();
         if (eye != null) eyePos = eye.position;
-        if (eyeGlow != null) eyeGlow.position = eyePos;
-        if (!active) return;
+
+        // The beam only fires once the head looks at the ship (no head model: fire at once)
+        bool aimed = head == null || Mathf.Abs(HeadAimError) <= AimTolerance;
+        if (active && !beamOn && aimed)
+        {
+            SetBeam(true);
+            nextHeal = Time.time + HealInterval;
+            pulse = 1f;
+            SoundManager.PlayAt("thunder", eyePos, 0.35f, 0.05f, 1.8f);
+        }
+        if (!beamOn) return;
 
         if (Time.time >= nextHeal)
         {
@@ -117,19 +124,39 @@ public class StatueHealBeam : MonoBehaviour
         UpdateBeam();
     }
 
+    // World yaw the face points along: the head model looks along the pivot's −Z
+    public float HeadYaw
+    {
+        get
+        {
+            if (head == null) return 180f;
+            Vector3 f = head.rotation * Vector3.back;
+            return Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+        }
+    }
+
+    // Signed angle from the face direction to the ship (0 = looking straight at it)
+    public float HeadAimError
+    {
+        get
+        {
+            if (head == null) return 0f;
+            Vector3 to = transform.position - head.position;
+            return Mathf.DeltaAngle(HeadYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+        }
+    }
+
+    public bool BeamOn  => beamOn;
+    public bool Healing => active;
+    public Vector3 EyePosition => eyePos;
+
+    // While healing, the head turns (any angle, shortest way) to face the ship; afterwards back to rest
     void TurnHead()
     {
-        if (head == null || Time.timeScale == 0f) return;
+        if (head == null) return;
         float goal = 0f;
-        if (active)
-        {
-            Vector3 to = transform.position - head.position;
-            // at rest the face looks along the island's −Z
-            float restYaw = (head.parent != null ? head.parent.eulerAngles.y : 0f) + 180f;
-            float want = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
-            goal = Mathf.Clamp(Mathf.DeltaAngle(restYaw, want), -MaxHeadYaw, MaxHeadYaw);
-        }
-        headYaw = Mathf.MoveTowards(headYaw, goal, HeadTurnSpeed * Time.deltaTime);
+        if (active) goal = headYaw + HeadAimError;
+        headYaw = Mathf.MoveTowardsAngle(headYaw, goal, HeadTurnSpeed * Time.deltaTime);
         head.localRotation = Quaternion.Euler(0f, headYaw, 0f) * headRest;
     }
 
@@ -157,6 +184,7 @@ public class StatueHealBeam : MonoBehaviour
         beam.endWidth   = w * 1.3f;
 
         float s = 0.9f + 0.15f * Mathf.Sin(t * 12f) + 0.6f * pulse;
+        eyeGlow.position   = eyePos;
         eyeGlow.localScale = new Vector3(s, s, s);
     }
 
