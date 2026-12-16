@@ -96,7 +96,7 @@ public class BotShip : MonoBehaviour
         islands = FindObjectsByType<IslandData>(FindObjectsSortMode.None);
 
         if (isBoat)       ApplyBoatVisual();
-        else if (isStone) ApplyStoneShipVisual();
+        else if (isStone) { ApplyStoneShipVisual(); gameObject.AddComponent<StatueHealBeam>(); }
         else              ApplyBotShipVisual(isBlack, isPirat, isRed, isPurple);
     }
 
@@ -405,6 +405,17 @@ public class BotShip : MonoBehaviour
             inkStains = InkShot.BuildShipStains(transform, hull != null ? hull.sharedMaterial : null);
         }
         inkStains.SetActive(true);
+    }
+
+    public float CurrentHP  => currentHP;
+    public bool  IsDefeated => defeated;
+
+    // L8: the stone head's eye beam mends the stone ship (never above max HP)
+    public void Heal(float amount)
+    {
+        if (defeated || currentHP <= 0f) return;
+        currentHP = Mathf.Min(maxHP, currentHP + amount);
+        if (healthBar != null) healthBar.SetHealth(currentHP, maxHP);
     }
 
     public void TakeDamage(float amount)
