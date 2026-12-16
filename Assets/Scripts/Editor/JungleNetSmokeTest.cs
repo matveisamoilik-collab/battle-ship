@@ -23,7 +23,9 @@ public static class JungleNetSmokeTest
     const string PrevKey   = "JungleNet_PrevLevel";
     const string DoneKey   = "JungleNet_Done";
     const string ErrKey    = "JungleNet_Errors";
-    const string ShipKey   = "JungleNet_PrevShip";   // optional "-netShip <id>" selects the player ship for the run
+    const string ShipKey   = "JungleNet_PrevShip";
+    const string GalleryKey = "JungleNet_Gallery";      // "-netGallery": only catch every ship once + screenshots
+    static readonly string[] GalleryShips = { "blue", "yellow", "yellowred", "pirat", "white", "shark", "kraken" };   // optional "-netShip <id>" selects the player ship for the run
 
     static readonly string Root       = Path.GetDirectoryName(Application.dataPath);
     static readonly string ReportPath = Path.Combine(Root, "Logs", "jungle_net_smoke.log");
@@ -54,6 +56,7 @@ public static class JungleNetSmokeTest
         var args = System.Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i] == "-netShip") PlayerPrefs.SetString("SelectedShip", args[i + 1]);
+        SessionState.SetBool(GalleryKey, System.Array.IndexOf(args, "-netGallery") >= 0);
         PlayerPrefs.Save();
         File.WriteAllText(ReportPath, "[JungleNet] start " + System.DateTime.Now.ToString("o") +
                           " ship " + PlayerPrefs.GetString("SelectedShip", "blue") + "\n");
@@ -106,12 +109,12 @@ public static class JungleNetSmokeTest
                 return;
             }
             started = true;
-            script  = Script();
+            script  = SessionState.GetBool(GalleryKey, false) ? Gallery() : Script();
         }
         if (script == null) return;   // finished, waiting for play mode to exit
-        // keep the player alive whatever happens
-        if (player.CurrentHP < player.MaxHP) player.TakeDamage(-(player.MaxHP - player.CurrentHP));
-        if (GameManager.Instance.IsGameOver) { Abort("game over during the test"); return; }
+        // keep the player alive whatever happens (refs are null for a moment while the gallery reloads)
+        if (player != null && player.CurrentHP < player.MaxHP) player.TakeDamage(-(player.MaxHP - player.CurrentHP));
+        if (GameManager.Instance != null && GameManager.Instance.IsGameOver) { Abort("game over during the test"); return; }
         try
         {
             if (!Step()) Done();
@@ -289,6 +292,100 @@ public static class JungleNetSmokeTest
         int slow = dodgedBy.TryGetValue(reactions[reactions.Length - 1], out int sl) ? sl : 0;
         Check(fast >= 2, $"dodging is possible: {fast}/3 manoeuvres escape with a 0.25 s reaction");
         Check(slow <= 1, $"dodging is hard: {slow}/3 manoeuvres escape with a 0.55 s reaction");
+    }
+
+    // Every player ship once: reload the scene with it selected, catch it with a net, check the net
+    // covers it and take chase / side / front screenshots.
+    static IEnumerator Gallery()
+    {
+        foreach (string id in GalleryShips)
+        {
+            PlayerPrefs.SetString("SelectedShip", id);
+            UnityEngine.SceneManagement.SceneManager.LoadScene("GameScene");
+            ship = null; launcher = null; player = null;
+            yield return null;
+            yield return null;
+            float give = Time.realtimeSinceStartup + 20f;
+            while (player == null || launcher == null)
+            {
+                ship     = Object.FindFirstObjectByType<BotShip>();
+                launcher = ship != null ? ship.GetComponent<StoneNetLauncher>() : null;
+                var pg   = GameObject.FindWithTag("Player");
+                player   = pg != null ? pg.GetComponent<PlayerShip>() : null;
+                if (Time.realtimeSinceStartup > give) { Error($"{id}: scene objects not found"); yield break; }
+                yield return null;
+            }
+            yield return Wait(0.5f);
+            Write($"-- {id}");
+            ship.enabled = false;
+            ship.transform.SetPositionAndRotation(new Vector3(0f, 0f, -35f), Quaternion.Euler(0f, 180f, 0f));
+            player.transform.SetPositionAndRotation(new Vector3(0f, 0f, -62f), Quaternion.Euler(0f, 90f, 0f));
+            yield return Wait(1f);
+            var net = launcher.Fire();
+            float until = Time.time + 3f;
+            while (net != null && !net.Hit && !net.Finished && Time.time < until) yield return null;
+            Check(net != null && net.Hit, $"{id}: parked ship caught");
+            if (net == null || !net.Hit) continue;
+            yield return Wait(0.6f);
+
+            Bounds sb = RendererBounds(player.gameObject, true);
+            Bounds nb = RendererBounds(net.gameObject, false);
+            Write($"   ship bounds {sb.min:F1}…{sb.max:F1}  net bounds {nb.min:F1}…{nb.max:F1}");
+            Check(nb.max.y >= Mathf.Min(sb.max.y, 7f) - 0.3f,
+                  $"{id}: net on top of the ship (net top {nb.max.y:F2}, ship top {sb.max.y:F2}, tall masts above 7 poke through)");
+            Check(nb.min.y <= 1.0f && nb.min.y > -0.8f,
+                  $"{id}: net rim hangs down to the water, stones not stretched (lowest {nb.min.y:F2})");
+            float nLong = Mathf.Max(nb.size.x, nb.size.z), nShort = Mathf.Min(nb.size.x, nb.size.z);
+            float sLong = Mathf.Max(sb.size.x, sb.size.z), sShort = Mathf.Min(sb.size.x, sb.size.z);
+            Check(nLong >= Mathf.Min(sLong, 15f) * 0.95f && nShort >= Mathf.Min(sShort, 9f) * 0.95f
+                  && nLong <= 18f && nShort <= 12f,
+                  $"{id}: net covers the hull footprint, not oversized (net {nb.size.x:F1}×{nb.size.z:F1}, ship {sb.size.x:F1}×{sb.size.z:F1})");
+
+            Vector3 c = player.transform.position + Vector3.up * 2f;
+            Shot("chase", c);
+            RenderCam(id + "_side",  c + player.transform.right * 17f + Vector3.up * 7f, c);
+            RenderCam(id + "_front", c + player.transform.forward * 16f + player.transform.right * 6f + Vector3.up * 9f, c);
+            yield return Wait(3f);   // net slides off
+        }
+    }
+
+    // world bounds of the visible meshes of go; withoutNets skips StoneNet children
+    static Bounds RendererBounds(GameObject go, bool withoutNets)
+    {
+        bool any = false;
+        var b = new Bounds();
+        foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!r.enabled) continue;
+            if (withoutNets && r.GetComponentInParent<StoneNet>() != null) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        return b;
+    }
+
+    static void RenderCam(string name, Vector3 pos, Vector3 look)
+    {
+        var go = new GameObject("NetShotCam");
+        var cam = go.AddComponent<Camera>();
+        cam.fieldOfView = 50f;
+        go.transform.position = pos;
+        go.transform.LookAt(look);
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+        tex.Apply();
+        Directory.CreateDirectory(ShotDir);
+        File.WriteAllBytes(Path.Combine(ShotDir, "level8_net_" + name + ".png"), tex.EncodeToPNG());
+        RenderTexture.active = null;
+        cam.targetTexture = null;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Object.DestroyImmediate(rt);
+        Object.DestroyImmediate(go);
     }
 
     static void Shot(string name, Vector3 lookAt)

@@ -24,7 +24,8 @@ public class StoneNet : MonoBehaviour
     PlayerShip target;
     float caughtUntil, sinkTime;
     Transform visual;
-    Vector3 drapeScale = Vector3.one;
+    Material template;
+    const float DrapeRimY = 0.25f;   // rim height when draped (just above the water)
 
     public bool Finished { get; private set; }
     public bool Hit      { get; private set; }
@@ -38,7 +39,10 @@ public class StoneNet : MonoBehaviour
         net.flightTime = Mathf.Max(0.2f, flightTime);
         net.velocity = (to - from) / net.flightTime + 0.5f * Vector3.up * Gravity * net.flightTime;
         net.target = target;
-        net.visual = BuildVisual(go.transform, template);
+        net.template = template;
+        net.visual = BuildVisual(go.transform, template, RopeFor(null),
+                                 (u, v) => new Vector3(u * Radius, -0.9f * (u * u + v * v), v * Radius),
+                                 2f * Radius, 2f * Radius, 0.09f);
         go.transform.position = from;
         go.transform.localScale = Vector3.one * 0.25f;
         return net;
@@ -78,15 +82,20 @@ public class StoneNet : MonoBehaviour
             s_onPlayer = this;
             target.ApplySlow(SlowFactor, SlowDuration);
             caughtUntil = Time.time + SlowDuration;
-            // drape it over the ship: top on its highest point, rim hanging down to just above the water
+            // drape it over the ship: rebuilt in the ship's shape (top on its highest point, rim hanging
+            // down to the water) so the ropes keep their thickness and the stones their shape
             Bounds b = LocalBounds(target.transform);
             transform.SetParent(target.transform, true);
-            transform.localPosition = new Vector3(b.center.x, b.max.y + 0.15f, b.center.z);
+            transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
-            drapeScale = new Vector3((b.extents.x + 1.0f) / Radius,
-                                     Mathf.Max(0.5f, (b.max.y + 0.15f - 0.2f) / 0.9f),   // Sag() drops the rim 0.9 → rim at y ≈ 0.2
-                                     (b.extents.z + 0.6f) / Radius);
-            transform.localScale = drapeScale;
+            transform.localScale = Vector3.one;
+            Destroy(visual.gameObject);
+            // footprint capped around the hull: animated meshes (Kraken tentacles) report oversized bounds
+            float ax = Mathf.Min(b.extents.x, 4.5f) + 1.0f, az = Mathf.Min(b.extents.z, 7.5f) + 0.6f, top = b.max.y + 0.2f;
+            Vector3 c = new Vector3(Mathf.Clamp(b.center.x, -1f, 1f), 0f, Mathf.Clamp(b.center.z, -1.5f, 1.5f));
+            visual = BuildVisual(transform, template, RopeFor(target),
+                                 (u, v) => new Vector3(c.x + u * ax, top - (top - DrapeRimY) * Mathf.Pow(u * u + v * v, 1.25f), c.z + v * az),
+                                 2f * ax, 2f * az, 0.11f);
             SoundManager.PlayAt("anchor_hook", target.transform.position, 0.9f, 0.05f, 0.8f);
             SoundManager.PlayAt("hit_island", target.transform.position, 0.6f, 0.05f, 1.3f);
             if (GameManager.Instance != null) GameManager.Instance.ShakeCamera(0.25f, 0.6f);
@@ -136,8 +145,8 @@ public class StoneNet : MonoBehaviour
     void Hold()
     {
         // ropes shiver as the ship strains against them
-        float k = 1f + 0.03f * Mathf.Sin(Time.time * 11f);
-        transform.localScale = new Vector3(drapeScale.x * k, drapeScale.y, drapeScale.z / k);
+        float k = 1f + 0.02f * Mathf.Sin(Time.time * 11f);
+        transform.localScale = new Vector3(k, 1f, 1f / k);
         if (Time.time >= caughtUntil || target == null) Release();
     }
 
@@ -172,41 +181,63 @@ public class StoneNet : MonoBehaviour
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Visual: rope grid clipped to a circle (sagging toward the rim), rim rope and 8 stones
+    // Visual: rope grid clipped to the unit disc, mapped through shape(u, v) → local position (flight:
+    // a shallow dish of Radius; draped: a tent over the ship), rim rope and 8 stones on the rim.
+    // Rope thickness and stone size are in local units, so they never stretch with the shape.
 
-    static Material s_rope, s_stone;
+    static Material s_ropeLight, s_ropeDark, s_stone;
 
-    static Transform BuildVisual(Transform parent, Material template)
+    // Pale hemp shows up on the sea and on blue / dark / wooden / metal ships; light ships get dark rope
+    static Material RopeFor(PlayerShip ship)
     {
-        if (s_rope == null)
-        {
-            s_rope  = ModernShipVisual.Mat(template, new Color(0.55f, 0.43f, 0.26f), 0f, 0.1f);
-            s_stone = ModernShipVisual.Mat(template, new Color(0.42f, 0.40f, 0.37f), 0f, 0.15f);
-        }
+        if (ship == null) return s_ropeLight;
+        string id = PlayerPrefs.GetString("SelectedShip", "blue");
+        return id == "yellow" || id == "yellowred" || id == "white" ? s_ropeDark : s_ropeLight;
+    }
+
+    static void EnsureMaterials(Material template)
+    {
+        if (s_ropeLight != null) return;
+        s_ropeLight = ModernShipVisual.Mat(template, new Color(0.86f, 0.76f, 0.52f), 0f, 0.1f);
+        s_ropeDark  = ModernShipVisual.Mat(template, new Color(0.30f, 0.20f, 0.10f), 0f, 0.1f);
+        s_stone     = ModernShipVisual.Mat(template, new Color(0.42f, 0.40f, 0.37f), 0f, 0.15f);
+    }
+
+    static Transform BuildVisual(Transform parent, Material template, Material rope,
+                                 System.Func<float, float, Vector3> shape, float sizeX, float sizeZ, float thick)
+    {
+        EnsureMaterials(template);
+        if (rope == null) rope = s_ropeLight;
         var root = new GameObject("NetVisual").transform;
         root.SetParent(parent, false);
 
         var mb = new ModernShipVisual.MeshBuilder();
-        const float spacing = 0.7f, thick = 0.07f, step = 0.35f;
+        const float spacing = 0.75f, step = 0.4f;   // world units between ropes / per rope segment
+        int nx = Mathf.Max(4, Mathf.RoundToInt(sizeX / spacing));
+        int nz = Mathf.Max(4, Mathf.RoundToInt(sizeZ / spacing));
         for (int axis = 0; axis < 2; axis++)
-        for (float c = -Radius + spacing * 0.5f; c < Radius; c += spacing)
         {
-            float half = Mathf.Sqrt(Mathf.Max(0f, Radius * Radius - c * c));
-            int n = Mathf.Max(1, Mathf.CeilToInt(2f * half / step));
-            for (int i = 0; i < n; i++)
+            int lines = axis == 0 ? nx : nz;
+            float along = axis == 0 ? sizeZ : sizeX;
+            for (int l = 0; l < lines; l++)
             {
-                float a = -half + 2f * half * i / n, b = -half + 2f * half * (i + 1) / n;
-                Vector3 pa = axis == 0 ? new Vector3(c, 0f, a) : new Vector3(a, 0f, c);
-                Vector3 pb = axis == 0 ? new Vector3(c, 0f, b) : new Vector3(b, 0f, c);
-                Rope(mb, Sag(pa), Sag(pb), thick);
+                float c = -1f + (2f * l + 1f) / lines;            // line position across, unit disc
+                float half = Mathf.Sqrt(Mathf.Max(0f, 1f - c * c));
+                int n = Mathf.Max(2, Mathf.CeilToInt(half * along / step));
+                for (int i = 0; i < n; i++)
+                {
+                    float a = -half + 2f * half * i / n, b = -half + 2f * half * (i + 1) / n;
+                    Vector3 pa = axis == 0 ? shape(c, a) : shape(a, c);
+                    Vector3 pb = axis == 0 ? shape(c, b) : shape(b, c);
+                    Rope(mb, pa, pb, thick);
+                }
             }
         }
-        const int rimSeg = 28;
+        const int rimSeg = 40;
         for (int i = 0; i < rimSeg; i++)
         {
             float a0 = i * Mathf.PI * 2f / rimSeg, a1 = (i + 1) * Mathf.PI * 2f / rimSeg;
-            Rope(mb, Sag(new Vector3(Mathf.Sin(a0), 0f, Mathf.Cos(a0)) * Radius),
-                     Sag(new Vector3(Mathf.Sin(a1), 0f, Mathf.Cos(a1)) * Radius), thick * 1.6f);
+            Rope(mb, shape(Mathf.Sin(a0), Mathf.Cos(a0)), shape(Mathf.Sin(a1), Mathf.Cos(a1)), thick * 1.7f);
         }
         var mesh = mb.ToMesh();
         mesh.name = "StoneNet";
@@ -214,27 +245,19 @@ public class StoneNet : MonoBehaviour
         ropes.transform.SetParent(root, false);
         ropes.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = ropes.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = s_rope;
+        mr.sharedMaterial = rope;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         for (int i = 0; i < 8; i++)
         {
             float a = i * Mathf.PI * 2f / 8f + 0.2f;
-            Vector3 p = Sag(new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Radius) + Vector3.down * 0.15f;
-            var s = ModernShipVisual.Part(root, "Stone" + i, PrimitiveType.Sphere, p,
-                                          new Vector3(0.55f, 0.45f, 0.5f) * (0.9f + 0.25f * Mathf.Sin(i * 2.7f)), s_stone,
-                                          new Vector3(i * 37f, i * 71f, i * 23f));
-            s.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Vector3 p = shape(Mathf.Sin(a), Mathf.Cos(a)) + Vector3.down * 0.15f;
+            var st = ModernShipVisual.Part(root, "Stone" + i, PrimitiveType.Sphere, p,
+                                           new Vector3(0.6f, 0.5f, 0.55f) * (0.9f + 0.25f * Mathf.Sin(i * 2.7f)), s_stone,
+                                           new Vector3(i * 37f, i * 71f, i * 23f));
+            st.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         return root;
-    }
-
-    // rim hangs lower than the centre (the stones pull it down)
-    static Vector3 Sag(Vector3 p)
-    {
-        float r = new Vector2(p.x, p.z).magnitude / Radius;
-        p.y = -0.9f * r * r;
-        return p;
     }
 
     // thin square rope between a and b
