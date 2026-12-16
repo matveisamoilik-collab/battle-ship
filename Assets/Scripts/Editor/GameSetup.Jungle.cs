@@ -7,7 +7,7 @@ using UnityEngine;
 public static partial class GameSetup
 {
     const string JungleDir = "Assets/Models/JungleTemple/";
-    static readonly string[] JungleModels = { "JungleIsland", "StoneShip" };
+    static readonly string[] JungleModels = { "JungleIsland", "StoneHead", "StoneShip" };
     const string StoneShipVisualPath = "Assets/Prefabs/StoneShipVisual.prefab";
 
     // Layout — must match 3d/level8/build_jungle.py
@@ -16,6 +16,10 @@ public static partial class GameSetup
     // FBX exported like DreadholdBoat imports turned 180° about Y; turn it back so the stone head faces −Z
     // (toward the player spawn) and the ship's bow faces +Z.
     const float L8YawFix = 180f;
+    // Stone head (separate model so StatueHealBeam can turn it): pivot = neck base centre (HEAD_PIVOT in
+    // the Python script); right eye socket relative to the pivot, a little in front of the socket.
+    static readonly Vector3 L8HeadPivot   = new Vector3(0f, 10.8f, -5f);
+    static readonly Vector3 L8HeadEyeLocal = new Vector3(-1.2f, 5.4f, -2.45f);
 
     static void AddJungleMaterials(Dictionary<string, Material> d)
     {
@@ -69,7 +73,26 @@ public static partial class GameSetup
         var b = WorldBounds(model);
         CheckOrientation("JungleIsland upright", b.size.y > 15f && b.size.y < 30f && b.size.x > 40f && b.size.z > 40f,
                          $"size={b.size} (expect ≈ 47 × 24 × 47)");
-        Vector3 face = MaterialCentroid(model, "L8_StatueDark");
+        var headModel = AssetDatabase.LoadAssetAtPath<GameObject>(JungleDir + "StoneHead.fbx");
+        if (headModel != null)
+        {
+            // Pivot carries no rotation of its own, so StatueHealBeam can yaw it around the neck axis
+            var pivot = new GameObject("StoneHead");
+            pivot.transform.SetParent(island.transform, false);
+            pivot.transform.localPosition = L8HeadPivot;
+            PlaceModel(headModel, pivot.transform, Vector3.zero, Quaternion.Euler(0f, L8YawFix, 0f), "HeadModel", mats);
+            var eye = new GameObject("Eye");
+            eye.transform.SetParent(pivot.transform, false);
+            eye.transform.localPosition = L8HeadEyeLocal;
+            var hb = WorldBounds(pivot);
+            CheckOrientation("StoneHead seated on the torso", Mathf.Abs(hb.min.y - 10.8f) < 0.6f && hb.max.y > 19f
+                             && Mathf.Abs(hb.center.x) < 0.6f && hb.center.z < -3.5f && hb.center.z > -6.5f,
+                             $"bounds min={hb.min} max={hb.max} (expect y 10.8…≈20.5, centre x≈0, z≈−5)");
+        }
+        else
+            Debug.LogWarning("[ShipButtlr] StoneHead.fbx missing — run 3d/level8/build_jungle.py in Blender, then Build All again.");
+
+        Vector3 face = MaterialCentroid(island, "L8_StatueDark");
         CheckOrientation("JungleIsland stone head faces −Z (player spawn)", face.z < -5f && face.y > 10f,
                          $"dark face features centre at {face} (expect z ≈ −7.3, y ≈ 14)");
     }

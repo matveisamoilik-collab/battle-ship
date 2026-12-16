@@ -236,6 +236,7 @@ ISLAND_PROFILE = [  # (y, radius) from below the waterline up to the hill top
 SAND_RINGS = 3            # faces below ring index 3 are beach sand
 STATUE_Z = -5.0           # stone head centre (x = 0), faces -Z
 STATUE_BASE_Y = 7.5
+HEAD_PIVOT = (0.0, 10.8, STATUE_Z)   # StoneHead.fbx origin: neck base centre (yaw axis)
 DOCK_X0, DOCK_X1, DOCK_Y = 15.0, 22.5, 1.1
 
 
@@ -275,8 +276,10 @@ def build_island_ground(mb, rng):
         mb.f((rings[0][jn], rings[0][j], bot_c), "L8_Sand")
 
 
-def build_statue(mb, rng):
-    """Giant ancient stone head (moai-like) facing -Z, set into a rocky outcrop."""
+def build_statue(mb, hb, rng):
+    """Giant ancient stone head (moai-like) facing -Z, set into a rocky outcrop.
+    The head (neck up) goes into hb — a separate model (StoneHead.fbx, pivot HEAD_PIVOT) so the game
+    can turn it; torso, outcrop and shoulder moss stay in the island (mb)."""
     S, D, M = "L8_Statue", "L8_StatueDark", "L8_Moss"
     cz = STATUE_Z
     # shoulders / torso block, half buried in the hill
@@ -284,7 +287,7 @@ def build_statue(mb, rng):
     # head: slightly wider at the brow
     y0, y1 = 10.8, 19.6
     hw0, hd0, hw1, hd1 = 2.5, 2.0, 2.9, 2.35
-    mb.frustum(0, cz, y0, y1, hw0, hd0, hw1, hd1, S)
+    hb.frustum(0, cz, y0, y1, hw0, hd0, hw1, hd1, S)
 
     def front(y):  # z of the face plane at height y
         t = (y - y0) / (y1 - y0)
@@ -295,29 +298,29 @@ def build_statue(mb, rng):
         return hw0 + (hw1 - hw0) * t
 
     # heavy brow ridge
-    mb.box((0, 17.2, front(17.2) - 0.35), (2 * half_w(17.2) + 0.2, 0.9, 0.9), S)
+    hb.box((0, 17.2, front(17.2) - 0.35), (2 * half_w(17.2) + 0.2, 0.9, 0.9), S)
     # deep eye sockets (dark) under the brow
     for sx in (-1, 1):
-        mb.box((sx * 1.2, 16.2, front(16.2) - 0.05), (1.35, 0.85, 0.2), D)
+        hb.box((sx * 1.2, 16.2, front(16.2) - 0.05), (1.35, 0.85, 0.2), D)
     # long nose: bridge + broad tip with nostrils
-    mb.box((0, 15.2, front(15.2) - 0.45), (1.05, 2.6, 1.0), S)
-    mb.box((0, 13.75, front(13.75) - 0.8), (1.8, 1.0, 1.7), S)
+    hb.box((0, 15.2, front(15.2) - 0.45), (1.05, 2.6, 1.0), S)
+    hb.box((0, 13.75, front(13.75) - 0.8), (1.8, 1.0, 1.7), S)
     for sx in (-1, 1):
-        mb.box((sx * 0.45, 13.22, front(13.22) - 1.2), (0.38, 0.12, 0.5), D)
+        hb.box((sx * 0.45, 13.22, front(13.22) - 1.2), (0.38, 0.12, 0.5), D)
     # pursed lips with a dark line, jutting chin
-    mb.box((0, 12.85, front(12.85) - 0.35), (2.9, 0.45, 0.7), S)
-    mb.box((0, 12.55, front(12.55) - 0.3), (2.7, 0.14, 0.65), D)
-    mb.box((0, 12.25, front(12.25) - 0.35), (2.8, 0.45, 0.7), S)
-    mb.box((0, 11.35, front(11.35) - 0.35), (3.4, 1.2, 0.9), S)
+    hb.box((0, 12.85, front(12.85) - 0.35), (2.9, 0.45, 0.7), S)
+    hb.box((0, 12.55, front(12.55) - 0.3), (2.7, 0.14, 0.65), D)
+    hb.box((0, 12.25, front(12.25) - 0.35), (2.8, 0.45, 0.7), S)
+    hb.box((0, 11.35, front(11.35) - 0.35), (3.4, 1.2, 0.9), S)
     # long ears
     for sx in (-1, 1):
-        mb.box((sx * (half_w(15.0) + 0.25), 15.0, cz - 0.2), (0.55, 4.2, 1.5), S)
-        mb.box((sx * (half_w(15.0) + 0.45), 15.0, cz - 0.25), (0.15, 3.2, 0.9), D)
+        hb.box((sx * (half_w(15.0) + 0.25), 15.0, cz - 0.2), (0.55, 4.2, 1.5), S)
+        hb.box((sx * (half_w(15.0) + 0.45), 15.0, cz - 0.25), (0.15, 3.2, 0.9), D)
     # cracks on the cheeks
-    mb.box((-1.9, 14.6, front(14.6) - 0.03), (0.12, 1.6, 0.1), D, pitch=0.0)
-    mb.box((1.7, 18.4, front(18.4) - 0.03), (0.1, 1.1, 0.1), D)
+    hb.box((-1.9, 14.6, front(14.6) - 0.03), (0.12, 1.6, 0.1), D, pitch=0.0)
+    hb.box((1.7, 18.4, front(18.4) - 0.03), (0.1, 1.1, 0.1), D)
     # moss cap and moss on the shoulders
-    mb.rock((0, y1 + 0.25, cz), 3.1, M, rng, squash=0.28, subdiv=2, stretch=(1.0, 0.85))
+    hb.rock((0, y1 + 0.25, cz), 3.1, M, rng, squash=0.28, subdiv=2, stretch=(1.0, 0.85))
     for sx in (-1, 1):
         mb.rock((sx * 2.6, 10.9, cz + 0.3), 1.3, M, rng, squash=0.35)
     # lianas hanging from the moss cap down the sides and the face corners
@@ -328,14 +331,14 @@ def build_statue(mb, rng):
             for i in range(1, 6):
                 y = y1 - i * 1.55
                 pts.append((sx * (half_w(max(y, y0)) + 0.15 + 0.12 * math.sin(i * 1.7)), y, cz + dz + 0.15 * math.sin(i)))
-            vine_with_leaves(mb, pts, rng, radius=0.09, leaf_len=0.5)
+            vine_with_leaves(hb, pts, rng, radius=0.09, leaf_len=0.5)
     for sx in (-1, 1):  # one each side of the face
         x = sx * 2.1
         pts = [(x, y1 + 0.05, front(y1) - 0.1)]
         for i in range(1, 4):
             y = y1 - i * 1.3
             pts.append((x + sx * 0.1 * i, y, front(y) - 0.12))
-        vine_with_leaves(mb, pts, rng, radius=0.08, leaf_len=0.45)
+        vine_with_leaves(hb, pts, rng, radius=0.08, leaf_len=0.45)
 
     # rocky outcrop behind and around the head
     outcrop = [(-4.6, 9.0, -3.6, 3.4), (4.8, 8.8, -3.2, 3.2), (-2.6, 11.0, -1.4, 3.0), (2.9, 11.2, -1.0, 3.2),
@@ -418,8 +421,9 @@ def in_statue_zone(x, z):
 def build_island():
     rng = random.Random(8008)
     mb = MB()
+    hb = MB()
     build_island_ground(mb, rng)
-    build_statue(mb, rng)
+    build_statue(mb, hb, rng)
     build_dock(mb)
 
     # Palm trees around the island (not in front of the stone head, not on the dock)
@@ -456,7 +460,9 @@ def build_island():
         r = rng.uniform(19.5, 22.0)
         mb.rock((math.sin(a) * r, rng.uniform(-0.3, 0.4), math.cos(a) * r), rng.uniform(1.0, 2.0),
                 "L8_Rock", rng, squash=0.7)
-    return mb.build("JungleIsland")
+    head = hb.build("StoneHead", origin=HEAD_PIVOT)
+    head.location = (0.0, 0.0, 0.0)   # vertices are pivot-relative; Unity places it at HEAD_PIVOT
+    return mb.build("JungleIsland"), head
 
 
 # ---------------------------------------------------------------------------
@@ -607,8 +613,10 @@ def main():
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
 
+    island, head = build_island()
     results = [
-        export([build_island()], "JungleIsland.fbx"),
+        export([island], "JungleIsland.fbx"),
+        export([head], "StoneHead.fbx"),
         export([build_stone_ship()], "StoneShip.fbx"),
     ]
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, "jungle.blend"), compress=True)
