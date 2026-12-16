@@ -96,7 +96,7 @@ public class BotShip : MonoBehaviour
         islands = FindObjectsByType<IslandData>(FindObjectsSortMode.None);
 
         if (isBoat)       ApplyBoatVisual();
-        else if (isStone) { ApplyStoneShipVisual(); gameObject.AddComponent<StatueHealBeam>(); }
+        else if (isStone) { ApplyStoneShipVisual(); gameObject.AddComponent<StatueHealBeam>(); gameObject.AddComponent<StoneNetLauncher>(); }
         else              ApplyBotShipVisual(isBlack, isPirat, isRed, isPurple);
     }
 
@@ -296,11 +296,18 @@ public class BotShip : MonoBehaviour
         Vector3 p = new Vector3(player.position.x, 0f, player.position.z);
         if (solidHull)
         {
-            // Stone ship: never teleported out to the ring when the player rams in — inside the ring it
-            // only moves if the step takes it further away, otherwise it stands like a rock.
-            float dNew = Vector3.Distance(desired, p);
-            if (dNew < minPlayerDist && dNew <= Vector3.Distance(new Vector3(start.x, 0f, start.z), p))
-                return 0f;
+            // Stone ship: never teleported out to the ring when the player rams in. Inside the ring a step
+            // that would bring it closer is turned into a slide around the player at the current distance
+            // (never closer, never pushed out), so the bot keeps circling instead of freezing in REPOSITION.
+            float dNew   = Vector3.Distance(desired, p);
+            float dStart = Vector3.Distance(new Vector3(start.x, 0f, start.z), p);
+            if (dNew < minPlayerDist && dNew <= dStart)
+            {
+                Vector3 dir = desired - p;
+                dir.y = 0f;
+                if (dir.sqrMagnitude < 0.0001f) return 0f;
+                desired = p + dir.normalized * dStart;
+            }
         }
         else if (Vector3.Distance(desired, p) < minPlayerDist)
         {

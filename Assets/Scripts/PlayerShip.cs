@@ -80,6 +80,19 @@ public class PlayerShip : MonoBehaviour
     public float CurrentHP => currentHP;
     public float MaxHP     => maxHP;
 
+    // Level 8 stone-ship net: movement (and, less, turning) slowed for a while; a new net restarts it
+    private float slowUntil;
+    private float slowFactor = 1f;
+    public bool  IsSlowed        => Time.time < slowUntil;
+    public float SpeedMultiplier => IsSlowed ? slowFactor : 1f;
+    public float SlowTimeLeft    => Mathf.Max(0f, slowUntil - Time.time);
+
+    public void ApplySlow(float factor, float duration)
+    {
+        slowFactor = Mathf.Clamp01(factor);
+        slowUntil  = Time.time + duration;
+    }
+
     // Keeps the ship centre within radius of centre (XZ), applied after every movement step
     public void SetArenaConstraint(Vector3 centre, float radius)
     {
@@ -293,8 +306,9 @@ public class PlayerShip : MonoBehaviour
         }
         else
         {
-            transform.Rotate(Vector3.up, turn * rotationSpeed * Time.deltaTime);
-            transform.position += transform.forward * forward * moveSpeed * Time.deltaTime;
+            float slow = SpeedMultiplier;
+            transform.Rotate(Vector3.up, turn * rotationSpeed * (0.5f + 0.5f * slow) * Time.deltaTime);
+            transform.position += transform.forward * forward * moveSpeed * slow * Time.deltaTime;
         }
 
         // Level 7: whirlpool drift + knockback
